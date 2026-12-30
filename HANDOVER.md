@@ -20,7 +20,8 @@ fire kit, camp table, chair and coffee box. All five have one source-of-truth lo
 trunk, held, or placed on a tile (coffee box mounts on the table). Approach the SUV, R to open, choose gear,
 walk, R to enter placement mode, and click nearby ground. Pack and return
 gear to the trunk; the fire must be doused before packing. Table/chair are
-placeable props; the coffee box mounts on the table. Sitting remains unimplemented.
+placeable props; the coffee box mounts on the table. R at a chair sits, sips
+if holding a cup, or stands. Q packs a vacant chair.
 
 ## Pine Lake map revision (approved 30×30)
 The arrival map is now 900 cells (previously 400). The lake extends off-grid
@@ -51,7 +52,10 @@ scripts/campsite/
   terrain_art.gd                       # terrain atlas, edge mask, road and ground props
   equipment_system.gd                  # single-location gear model: trunk/held/placed
   equipment_art.gd                     # SUV open/closed and gear atlas
-  camper_art.gd                        # character atlas, 8-direction mapping and idle/walk playback
+  camper_art.gd                        # character atlas, 8-direction idle/walk and seated pose
+  coffee_system.gd                     # freeform pour-over state
+  coffee_view.gd                       # coffee close-up and gestures
+  trunk_view.gd                        # SUV close-up and item hotspots
   pixel_art.gd                         # pine/tent textures, fire/effects
 assets/
   tiles/                               # terrain day/night atlases
@@ -62,8 +66,10 @@ tests/
   wood_test.gd                         # model and end-to-end wood flow
   equipment_test.gd                    # model, SUV reachability and physical unpack / pack / return
   map_test.gd                          # layout dimensions, shoreline, road, navigation and atlas
+  coffee_test.gd                       # freeform coffee and equipment regression
+  seating_test.gd                      # chair/cup/stand/pack and collision
 docs/wood-design.md                    # gameplay decisions and exact controls
-.github/workflows/web.yml              # import, all five tests, export and optional Pages publish
+.github/workflows/web.yml              # import, all six tests, export and optional Pages publish
 ```
 
 Keep rules and wood/equipment inventory mutations in `wood_system.gd` and
@@ -101,8 +107,9 @@ godot --headless --script res://tests/wood_test.gd
 godot --headless --script res://tests/equipment_test.gd
 godot --headless --script res://tests/map_test.gd
 godot --headless --script res://tests/coffee_test.gd
+godot --headless --script res://tests/seating_test.gd
 ```
-All four headless tests passed on Godot 4.8 during the 30×30 map revision. Test coverage:
+All six headless tests passed on Godot 4.8 during the seating revision. Test coverage:
 projection, movement, tent/fire placement, light toggle, reachability,
 chop, stump/nav update, duplicate prevention, carry/drop, split, fuel, and camper atlas
 dimensions/direction/frame selection, SUV/gear ownership and placement, and map/road/shore connectivity.
@@ -113,7 +120,7 @@ publish_pages=true (or download the ordinary artifact).
 
 ## Known limitations / next steps
 - SUV is parked only, no driving or travel system. Gear trunk has five reusable unique
-  physical items, no arbitrary inventory slots or consumables yet. Brewing is a prototype; sitting is next.
+  physical items, no arbitrary inventory slots or consumables yet. Brewing and sitting are prototypes.
 - No persistence across restarts, full inventory, chopping block requirement,
   physics simulation or tree regrowth yet. A stump/log pile persists only for
   this session.
@@ -142,7 +149,22 @@ publish_pages=true (or download the ordinary artifact).
   until the box is removed. Cup uses a small carry overlay in the scene.
 - Close-up art resources are original concept mockups cropped/resampled to
   320x200 game textures. Static art and English hints are first-pass; true
-  independent sprites, animation, audio, and seating need additional work.
+  independent sprites, more animation and audio need additional work.
 - Test `tests/coffee_test.gd` checks prerequisites, parallel preparation,
   bloom, volume, drain, physical box transport, cup pickup and packing.
 - Deployment remains manual via Web build / publish_pages on main.
+
+
+## Seating and sipping
+- Select a placed chair, R to sit from an adjacent walkable cell. Can hold a
+  cup but not wood or equipment. The chair remains solid and cannot be packed
+  while occupied. Actor navigation cell stays at the pre-seat approach tile;
+  render camper and camera at the chair, not at a second occupied cell.
+- R sips when seated with a cup, otherwise stands. Cup consumed once, 1.8 s
+  raised mug overlay. Sitting is indefinite, no stats/reward. Movement,
+  a different world click or Escape stands. Q packs only the vacant chair.
+- Chair orientation is fixed southeast, with original camper upper-body
+  atlas crop and bent-leg pixel art in `camper_art.gd`. This is a prototype
+  pose rather than a bespoke animated seated sprite sheet.
+- `seating_test.gd` covers no-chair rejection, occupancy/collision, cup sip,
+  stand, moving away, and packing. Existing freeform coffee is unchanged.

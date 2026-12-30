@@ -19,8 +19,8 @@ See the [uncle camper preview](docs/uncle-camper-preview.png).
 |---|---|
 | WASD / arrows | Move |
 | Mouse click / tap | Walk or select a tree, pile of wood or fire and approach |
-| R / Action | Open trunk, place/pack gear, chop, pick up wood, or feed fire |
-| Q / Split | Split one selected log (empty hands), or pack a doused fire kit |
+| R / Action | Trunk, gear, wood/fire, coffee, sit/sip/stand |
+| Q / Split | Split a log, or pack a doused fire kit, coffee box or empty chair |
 | G / Drop | Put carried wood on the current tile |
 | E / Tent | Choose nearby tile to place tent, or pack |
 | F / Fire | Place a campfire, then toggle light/douse |
@@ -39,7 +39,7 @@ after unpacking. Layout data lives in `scripts/campsite/pine_lake_layout.gd`.
 Click the parked SUV and wait until the camper reaches its rear. Press R (Trunk)
 to open it and choose a tent, fire kit, table, chair, or coffee box by tapping the object in the close-up. Carry one equipment item
 at a time. Walk to the desired location, press R (Place), then tap an empty
-nearby tile. Select a placed tent/table/chair and press R (Pack). Return to the
+nearby tile. Select a placed tent/table and press R (Pack); Q packs a vacant chair. Return to the
 trunk and use Return held gear. Douse the fire with F before packing it with Q.
 Gear cannot be placed until unpacked from the SUV.
 
@@ -55,7 +55,13 @@ tap the cup to carry it. R on empty ground sips. Close the view and Q on the
 selected table to pack the box. No score, time limit or failure. Timing and
 ratio are simplified for interaction testing, not a real coffee recipe.
 The close-up art is a static prototype with hotspot and state overlays;
-individual animated item sprites and seated sipping are future work.
+individual animated item sprites are future work.
+
+### Rest by the lake
+Unpack and place a chair. Select it, approach, and press R to sit with empty
+hands or a coffee cup. R sips if holding a cup; otherwise it stands. Click
+another location, move with WASD, or Escape to stand. Select a vacant chair and
+Q to pack it. The seated sprite reuses the original uncle and chair palette.
 
 Click a tree and wait until the camper arrives, press R to chop, then R to pick
 up the log. Walk back to camp and G to drop it. Press Q three times to turn
@@ -77,6 +83,7 @@ godot --headless --script res://tests/wood_test.gd
 godot --headless --script res://tests/equipment_test.gd
 godot --headless --script res://tests/map_test.gd
 godot --headless --script res://tests/coffee_test.gd
+godot --headless --script res://tests/seating_test.gd
 ```
 
 ## Web export
