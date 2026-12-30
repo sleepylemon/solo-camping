@@ -4,6 +4,16 @@ const CamperArt = preload("res://scripts/campsite/camper_art.gd")
 func _initialize() -> void:
 	call_deferred("_run")
 
+func _walk(scene, at: Vector2i) -> void:
+	scene._select(at)
+	for i in 120:
+		scene._process(0.2)
+
+func _take(scene,item: String) -> void:
+	_walk(scene,scene.CAR_REAR)
+	scene._interact()
+	scene._take_gear(item)
+
 func _run() -> void:
 	var scene = load("res://scenes/campsite/first_campsite.tscn").instantiate()
 	root.add_child(scene)
@@ -27,7 +37,13 @@ func _run() -> void:
 				errors.append("Isometric coordinate round trip failed.")
 	if not scene._walkable(scene.START):
 		errors.append("Spawn is blocked.")
-	var tent := Vector2i(11, 12)
+	var tent := Vector2i(11,12)
+	scene._toggle_tent()
+	scene._place(tent)
+	if scene.tent_cell != scene.NONE:
+		errors.append("Cannot pitch a tent before unpacking SUV.")
+	_take(scene,"tent")
+	_walk(scene,scene.START)
 	scene._toggle_tent()
 	scene._place(scene.START)
 	if scene.tent_cell != scene.NONE:
@@ -38,7 +54,12 @@ func _run() -> void:
 	scene._toggle_tent()
 	if scene.tent_cell != scene.NONE or not scene._walkable(tent):
 		errors.append("Tent packing failed.")
-	var fire := Vector2i(10, 11)
+	_walk(scene,scene.CAR_REAR)
+	scene._interact()
+	scene._return_gear()
+	scene._take_gear("fire")
+	_walk(scene,scene.START)
+	var fire := Vector2i(10,11)
 	scene._toggle_fire()
 	scene._place(fire)
 	if scene.fire_cell != fire or not scene.fire_lit or scene._walkable(fire):

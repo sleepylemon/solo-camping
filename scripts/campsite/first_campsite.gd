@@ -7,6 +7,13 @@ const TerrainArt = preload("res://scripts/campsite/terrain_art.gd")
 const WoodArt = preload("res://scripts/campsite/wood_art.gd")
 const WoodSystem = preload("res://scripts/campsite/wood_system.gd")
 const HUD = preload("res://scripts/campsite/campsite_hud.gd")
+const GearSystem = preload("res://scripts/campsite/equipment_system.gd")
+const GearArt = preload("res://scripts/campsite/equipment_art.gd")
+const CAR_FOOTPRINT := Rect2i(12,10,3,2)
+const CAR_REAR := Vector2i(14,11)
+const CAR_CENTER := Vector2(13,10.5)
+var gear = GearSystem.new()
+var trunk_open := false
 const CHOP_DURATION := 1.1
 const FIREWOOD_SECONDS := 30.0
 var wood = WoodSystem.new()
@@ -29,16 +36,18 @@ var cell := START
 var player_grid := Vector2(START)
 var steps: Array[Vector2i] = []
 var next_cell := START
-var tent_cell := NONE
-var fire_cell := NONE
+var tent_cell: Vector2i:
+	get: return gear.position_of("tent")
+var fire_cell: Vector2i:
+	get: return gear.position_of("fire")
 var fire_lit := false
 var placement := ""
 var facing := 1
 var camper_direction := CamperArt.DEFAULT_DIRECTION
 var clock := 0.0
-var night := true
+var night := false
 var camera: Camera2D
-var message := "Tap a pine tree to gather wood, or find a quiet campsite."
+var message := "Just arrived! Tap your SUV, walk to the trunk and unpack gear."
 
 func _ready() -> void:
 	_generate_map()
@@ -75,6 +84,11 @@ func _generate_map() -> void:
 			elif not clearing and rng.randf() < 0.25 and x > 0 and y > 0:
 				trees[p] = rng.randi_range(0, 2)
 			navigation.set_point_solid(p, is_lake or trees.has(p))
+	for x in range(CAR_FOOTPRINT.position.x,CAR_FOOTPRINT.end.x):
+		for y in range(CAR_FOOTPRINT.position.y,CAR_FOOTPRINT.end.y):
+			var p := Vector2i(x,y)
+			trees.erase(p)
+			navigation.set_point_solid(p,true)
 	for p: Vector2i in tiles:
 		terrain_edges[p] = TerrainArt.edge_mask(p,lake,SIZE)
 
@@ -84,27 +98,68 @@ func _build_hud() -> void:
 	hud.build({
 		"tent": _toggle_tent, "fire": _toggle_fire, "light": _toggle_light,
 		"interact": _interact, "split": _split_selected, "drop": _drop_wood,
+		"take": _take_gear, "return_gear": _return_gear, "close_trunk": _close_trunk,
 	})
 	_update_hud()
 
 func _update_hud() -> void:
+	if trunk_open and not _in_reach(CAR_REAR):
+		trunk_open = false
 	hud.status.text = message
-	hud.inventory.text = "PINE LAKE   |   %s   |   Fire: %ds" % [wood.carry_description(),ceili(fire_fuel)]
+	hud.inventory.text = "PINE LAKE   |   %s   |   Fire: %ds" % [gear.held_description() if gear.held != "" else wood.carry_description(),ceili(fire_fuel)]
 	hud.tent_button.text = "Pack [E]" if tent_cell != NONE else "Tent [E]"
 	hud.fire_button.text = "Douse [F]" if fire_lit else ("Light [F]" if fire_cell != NONE else "Fire [F]")
 	hud.light_button.text = "Morning [T]" if night else "Night [T]"
 	var near := _in_reach(selected) and chopping <= 0.0
 	var action := "Action [R]"
-	if trees.has(selected):
+	var enabled := false
+	if selected == CAR_REAR:
+		action = "Trunk [R]"
+		enabled = near
+	elif trees.has(selected):
 		action = "Chop [R]"
+		enabled = near
 	elif wood.has_wood(selected):
 		action = "Pick up [R]"
+		enabled = near
 	elif selected != NONE and selected == fire_cell:
 		action = "Feed [R]"
+		enabled = near
+	elif gear.item_at(selected) != "":
+		action = "Pack [R]"
+		enabled = near
+	elif gear.held != "":
+		action = "Cancel [R]" if placement != "" else "Place [R]"
+		enabled = _settled() and chopping <= 0.0
 	hud.action_button.text = action
-	hud.action_button.disabled = not near or action == "Action [R]"
-	hud.split_button.disabled = not near or wood.largest_at(selected) <= WoodSystem.Tier.SMALL or wood.carried_count != 0
+	hud.action_button.disabled = not enabled
+	var can_pack_fire := near and selected == fire_cell and fire_cell != NONE and not fire_lit
+	hud.split_button.text = "Pack [Q]" if can_pack_fire else "Split [Q]"
+	hud.split_button.disabled = not can_pack_fire and (not near or wood.largest_at(selected) <= WoodSystem.Tier.SMALL or wood.carried_count != 0 or gear.held != "")
 	hud.drop_button.disabled = wood.carried_count == 0 or chopping > 0.0 or not _settled()
+	hud.update_trunk(trunk_open,gear.trunk,gear.held,GearSystem.NAMES,_hands_free())
+
+func _hands_free() -> bool:
+	return wood.carried_count == 0 and gear.held == ""
+
+func _close_trunk() -> void:
+	trunk_open = false
+	message = "Trunk closed."
+
+func _take_gear(item: String) -> void:
+	if not trunk_open or not _in_reach(CAR_REAR) or not _hands_free():
+		message = "Stand at the trunk with empty hands."
+		return
+	if gear.take(item):
+		trunk_open = false
+		selected = NONE
+		placement = ""
+		message = "Carrying %s. Walk to a spot, then R to place." % GearSystem.NAMES[item]
+
+func _return_gear() -> void:
+	if trunk_open and _in_reach(CAR_REAR) and gear.return_held():
+		placement = ""
+		message = "Equipment returned to the SUV."
 
 func _process(delta: float) -> void:
 	clock += delta
@@ -121,7 +176,7 @@ func _process(delta: float) -> void:
 		queue_redraw()
 		return
 	if player_grid.distance_to(Vector2(next_cell)) > 0.001:
-		player_grid = player_grid.move_toward(Vector2(next_cell), delta * (3.0 if wood.carried_tier == WoodSystem.Tier.LARGE else (4.0 if wood.carried_tier == WoodSystem.Tier.MEDIUM else 5.0)))
+		player_grid = player_grid.move_toward(Vector2(next_cell), delta * (3.5 if gear.held != "" else (3.0 if wood.carried_tier == WoodSystem.Tier.LARGE else (4.0 if wood.carried_tier == WoodSystem.Tier.MEDIUM else 5.0))))
 	else:
 		cell = next_cell
 		player_grid = Vector2(cell)
@@ -131,6 +186,7 @@ func _process(delta: float) -> void:
 		if direction != Vector2.ZERO:
 			steps.clear()
 			selected = NONE
+			trunk_open = false
 			# Screen-relative horizontal/vertical moves choose the closest available grid neighbor.
 			var desired := unproject(direction * Vector2(32.0, 16.0))
 			var diagonal := cell + Vector2i(signi(desired.x), signi(desired.y))
@@ -175,7 +231,7 @@ func _face_toward(target: Vector2i) -> void:
 		facing = 1 if delta.x > 0.0 else -1
 
 func _walkable(p: Vector2i) -> bool:
-	return in_bounds(p) and not navigation.is_point_solid(p) and p != tent_cell and p != fire_cell
+	return in_bounds(p) and not navigation.is_point_solid(p)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
@@ -193,6 +249,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_G:
 				_drop_wood()
 			KEY_ESCAPE:
+				trunk_open = false
 				placement = ""
 				selected = NONE
 				steps.clear()
@@ -202,15 +259,31 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _select_world(world_point: Vector2) -> void:
 	var target := unproject(world_point)
-	if placement == "" and not wood.has_wood(target) and not trees.has(target) and target != fire_cell:
-		# Select the frontmost visible tree canopy, not just the tiny ground cell.
-		var depth := -INF
-		for p: Vector2i in trees:
-			var base := iso(Vector2(p))
-			var hit := Rect2(base-Vector2(14,55),Vector2(28,58))
-			if hit.has_point(world_point) and base.y > depth:
-				target = p
-				depth = base.y
+	if placement == "":
+		# Furniture and tent can be selected by their visible sprite, not just their base.
+		if not wood.has_wood(target) and gear.item_at(target) == "":
+			var closest_depth := -INF
+			for item: String in gear.placed:
+				var base := iso(Vector2(gear.placed[item]))
+				if Rect2(base-Vector2(16,28),Vector2(32,34)).has_point(world_point) and base.y > closest_depth:
+					target = gear.placed[item]
+					closest_depth = base.y
+		if gear.item_at(target) != "":
+			_select(target)
+			return
+		var car_hit := Rect2(iso(CAR_CENTER)-Vector2(43,43),Vector2(86,62))
+		if CAR_FOOTPRINT.has_point(target) or (car_hit.has_point(world_point) and gear.item_at(target) == "" and not wood.has_wood(target)):
+			_select(CAR_REAR)
+			return
+		if not wood.has_wood(target) and not trees.has(target) and gear.item_at(target) == "":
+			# Select the frontmost visible tree canopy.
+			var depth := -INF
+			for p: Vector2i in trees:
+				var base := iso(Vector2(p))
+				var hit := Rect2(base-Vector2(14,55),Vector2(28,58))
+				if hit.has_point(world_point) and base.y > depth:
+					target = p
+					depth = base.y
 	_select(target)
 
 func _select(target: Vector2i) -> void:
@@ -219,13 +292,26 @@ func _select(target: Vector2i) -> void:
 	if placement != "":
 		_place(target)
 		return
-	if trees.has(target) or wood.has_wood(target) or (fire_cell != NONE and target == fire_cell):
+	if CAR_FOOTPRINT.has_point(target):
+		target = CAR_REAR
+	if target != CAR_REAR:
+		trunk_open = false
+	if target == CAR_REAR or trees.has(target) or wood.has_wood(target) or gear.item_at(target) != "":
 		selected = target
 		if not _in_reach(target):
 			_walk_to_neighbor(target)
 		else:
 			steps.clear()
-		message = "Selected pine: Chop [R]." if trees.has(target) else ("Selected wood: Pick up [R] or Split [Q]." if wood.has_wood(target) else "Selected campfire: Feed [R] with small firewood.")
+		if target == CAR_REAR:
+			message = "Walk to the SUV's rear, then R to open the trunk."
+		elif trees.has(target):
+			message = "Selected pine: Chop [R]."
+		elif wood.has_wood(target):
+			message = "Selected wood: Pick up [R] or Split [Q]."
+		elif target == fire_cell:
+			message = "Fire: F to light/douse, R to feed, Q to pack (unlit)."
+		else:
+			message = "Selected %s: R to pack." % GearSystem.NAMES[gear.item_at(target)]
 	elif _walkable(target):
 		selected = NONE
 		_set_path(target)
@@ -256,19 +342,28 @@ func _in_reach(target: Vector2i) -> bool:
 	return target != NONE and _settled() and absi(target.x-cell.x)+absi(target.y-cell.y)<=1
 
 func _interact() -> void:
+	if chopping <= 0.0 and selected == NONE and gear.held != "" and _settled():
+		_begin_placement(gear.held)
+		return
 	if chopping > 0.0 or not _in_reach(selected):
 		message = "Walk next to the selected object first."
 		return
 	steps.clear()
 	_face_toward(selected)
-	if trees.has(selected):
-		if wood.carried_count > 0:
-			message = "Put down your wood before chopping."
+	if selected == CAR_REAR:
+		trunk_open = not trunk_open
+		message = "Choose gear to unpack from the SUV." if trunk_open else "Trunk closed."
+	elif trees.has(selected):
+		if not _hands_free():
+			message = "Empty your hands before chopping."
 			return
 		chop_target = selected
 		chopping = CHOP_DURATION
 		message = "Chopping pine..."
 	elif wood.has_wood(selected):
+		if gear.held != "":
+			message = "Place or return your equipment first."
+			return
 		var amount: int = wood.pick_up(selected)
 		message = "Carrying %s." % wood.carry_description() if amount > 0 else "Hands full. Drop your current wood first."
 	elif selected == fire_cell:
@@ -278,6 +373,8 @@ func _interact() -> void:
 			message = "Added firewood. Stay warm."
 		else:
 			message = "Carry small firewood to fuel the campfire."
+	elif gear.item_at(selected) != "":
+		_pack_gear(gear.item_at(selected))
 
 func _finish_chop() -> void:
 	if trees.has(chop_target) and wood.fell_tree(chop_target):
@@ -287,6 +384,12 @@ func _finish_chop() -> void:
 		chop_target = NONE
 
 func _split_selected() -> void:
+	if selected == fire_cell and fire_cell != NONE:
+		_pack_gear("fire")
+		return
+	if gear.held != "":
+		message = "Put your equipment down first."
+		return
 	if chopping > 0.0 or not _in_reach(selected) or wood.carried_count > 0:
 		message = "Put wood down and stand next to the pile to split."
 		return
@@ -302,32 +405,53 @@ func _drop_wood() -> void:
 		steps.clear()
 		message = "Wood placed on the ground. Select it to split or pick up."
 
-func _toggle_tent() -> void:
-	if chopping > 0.0:
+func _begin_placement(item: String) -> void:
+	if chopping > 0.0 or gear.held != item or not _settled() or wood.carried_count > 0:
+		message = "Collect this equipment from the SUV first."
 		return
 	selected = NONE
+	trunk_open = false
+	steps.clear()
+	placement = "" if placement == item else item
+	message = "Tap a nearby clear tile to place %s." % GearSystem.NAMES[item] if placement != "" else "Carrying %s." % GearSystem.NAMES[item]
+
+func _pack_gear(item: String) -> void:
+	var at: Vector2i = gear.position_of(item)
+	if chopping > 0.0 or not _in_reach(at) or not _hands_free():
+		message = "Stand next to the equipment with empty hands to pack."
+		return
+	if item == "fire" and fire_lit:
+		message = "Douse the fire before packing it."
+		return
+	if gear.pack(item):
+		navigation.set_point_solid(at,false)
+		if item == "fire":
+			fire_fuel = 0.0
+		selected = NONE
+		steps.clear()
+		message = "Packed %s. Return it to the SUV or place again." % GearSystem.NAMES[item]
+
+func _toggle_tent() -> void:
 	if tent_cell != NONE:
-		navigation.set_point_solid(tent_cell, false)
-		tent_cell = NONE
-		placement = ""
-		message = "Tent packed away."
+		if _in_reach(tent_cell):
+			_pack_gear("tent")
+		else:
+			_select(tent_cell)
 	else:
-		placement = "" if placement == "tent" else "tent"
-		message = "Tap a nearby grass or dirt tile to pitch your tent." if placement == "tent" else "Take your time."
+		_begin_placement("tent")
 
 func _toggle_fire() -> void:
-	if chopping > 0.0:
+	if fire_cell == NONE:
+		_begin_placement("fire")
 		return
-	selected = NONE
-	if fire_cell != NONE:
-		if not fire_lit and fire_fuel <= 0.0:
-			message = "Bring small firewood and select the fire to feed it."
-			return
-		fire_lit = not fire_lit
-		message = "A little warmth in the forest." if fire_lit else "The fire is out."
-	else:
-		placement = "" if placement == "fire" else "fire"
-		message = "Tap a nearby clear tile to make a campfire." if placement == "fire" else "Take your time."
+	if not _in_reach(fire_cell):
+		_select(fire_cell)
+		return
+	if not fire_lit and fire_fuel <= 0.0:
+		message = "Bring small firewood and select the fire to feed it."
+		return
+	fire_lit = not fire_lit
+	message = "A little warmth in the forest." if fire_lit else "The fire is out."
 
 func _toggle_light() -> void:
 	night = not night
@@ -337,17 +461,17 @@ func _place(target: Vector2i) -> void:
 	if not _walkable(target) or wood.has_wood(target) or wood.stumps.has(target) or target == cell or target == next_cell or target.distance_to(cell) > 3.0:
 		message = "Choose an empty tile within 3 tiles of the camper."
 		return
+	if placement == "" or not gear.place(placement,target):
+		message = "Take equipment from the trunk first."
+		return
 	steps.clear()
-	navigation.set_point_solid(target, true)
-	if placement == "tent":
-		tent_cell = target
-		message = "Home for tonight."
-	elif placement == "fire":
-		fire_cell = target
+	navigation.set_point_solid(target,true)
+	if placement == "fire":
 		fire_lit = true
 		fire_fuel = FIREWOOD_SECONDS
-		message = "A little warmth in the forest."
+	message = "%s is ready." % GearSystem.NAMES[placement]
 	placement = ""
+	selected = NONE
 
 func _draw() -> void:
 	for y in SIZE:
@@ -362,13 +486,16 @@ func _draw() -> void:
 	if selected != NONE:
 		Art.outline_tile(self,iso(Vector2(selected)))
 	# Painter's algorithm: feet / base position sorted by isometric depth.
-	var objects: Array[Dictionary] = []
+	var objects: Array[Dictionary] = [{"kind":"suv","p":Vector2(CAR_REAR)}]
 	for p: Vector2i in trees:
 		objects.append({"kind": "tree", "p": Vector2(p), "variant": trees[p]})
 	for p: Vector2i in wood.stumps:
 		objects.append({"kind":"stump","p":Vector2(p)})
 	for p: Vector2i in wood.piles:
 		objects.append({"kind":"wood","p":Vector2(p),"items":wood.piles[p]})
+	for item: String in ["table","chair"]:
+		if gear.placed.has(item):
+			objects.append({"kind":"equipment","p":Vector2(gear.placed[item]),"item":item})
 	if tent_cell != NONE:
 		objects.append({"kind": "tent", "p": Vector2(tent_cell)})
 	if fire_cell != NONE:
@@ -388,6 +515,8 @@ func _draw() -> void:
 					draw_set_transform(Vector2.ZERO)
 				else:
 					Art.tree(self,pos,object.variant,night)
+			"suv": GearArt.draw_suv(self,iso(CAR_CENTER),night,trunk_open)
+			"equipment": GearArt.draw_gear(self,pos,object.item,night,false)
 			"stump": WoodArt.sprite(self,pos,0,night)
 			"wood": WoodArt.pile(self,pos,object.items,night)
 			"tent": Art.tent(self, pos, night)
@@ -395,8 +524,10 @@ func _draw() -> void:
 			"camper":
 				CamperArt.draw_camper(self,pos,camper_direction,player_grid.distance_to(Vector2(next_cell))>0.01,clock,night)
 				WoodArt.carry(self,pos,wood.carried_tier,wood.carried_count,night,facing)
+				if gear.held != "":
+					GearArt.draw_gear(self,pos+Vector2(facing*3,-12),gear.held,night,true)
 				if chopping > 0.0:
 					WoodArt.sprite(self,pos+Vector2(facing*9,-12-int(sin(clock*16)*6)),4,night)
 
 func _is_dirt(p: Vector2i) -> bool:
-	return Vector2(p-Vector2i(10,11)).length()<3.4 or (p.x>=10 and absi(p.y-p.x-1)<2)
+	return CAR_FOOTPRINT.grow(1).has_point(p) or Vector2(p-Vector2i(10,11)).length()<3.4 or (p.x>=10 and absi(p.y-p.x-1)<2)

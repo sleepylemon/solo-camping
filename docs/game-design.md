@@ -26,3 +26,9 @@ a selected tree, carry logs physically, place them on the ground, split them
 into medium and small firewood, and use firewood to keep campfire lit.
 See [wood-design.md](wood-design.md) for mechanics and [../HANDOVER.md](../HANDOVER.md)
 for current architecture and verification steps.
+
+## Arrival & camp setup (Milestone 03 groundwork)
+A stationary SUV is the source of all camping equipment. The player carries
+gear from the trunk and physically arranges the scene. See
+[equipment-design.md](equipment-design.md). Coffee and cooking come after this
+foundation, not yet implemented.

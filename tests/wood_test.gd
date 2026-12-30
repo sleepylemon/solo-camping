@@ -30,6 +30,19 @@ func _run() -> void:
 	var scene=load("res://scenes/campsite/first_campsite.tscn").instantiate()
 	root.add_child(scene)
 	await process_frame
+	# Set up fire kit before carrying wood; this exercises mutual exclusion of hands.
+	scene._select(scene.CAR_REAR)
+	for i in 100:
+		scene._process(0.2)
+	scene._interact()
+	scene._take_gear("fire")
+	scene._select(scene.START)
+	for i in 100:
+		scene._process(0.2)
+	scene._toggle_fire()
+	var fire := Vector2i(10,11)
+	scene._place(fire)
+	check(scene.fire_cell==fire,"Fire kit from SUV can be placed.")
 	var tree: Vector2i = scene.NONE
 	var closest := INF
 	for p: Vector2i in scene.trees:
@@ -64,22 +77,17 @@ func _run() -> void:
 		check(scene.wood.pile_size(drop_at)==4,"Split tree to four small.")
 		scene._interact()
 		check(scene.wood.carried_count==4,"Pick up all four small.")
-		var fire: Vector2i=scene.NONE
-		for d: Vector2i in scene.DIRECTIONS:
-			var at:=drop_at+d
-			if scene._walkable(at) and not scene.wood.stumps.has(at) and not scene.wood.has_wood(at):
-				fire=at
+		scene._select(fire)
+		for i in 150:
+			scene._process(0.15)
+			if scene._in_reach(fire):
 				break
-		check(fire!=scene.NONE,"Free tile for fire.")
-		if fire!=scene.NONE:
-			scene._toggle_fire()
-			scene._place(fire)
-			scene._select(fire)
-			var before:float=scene.fire_fuel
-			scene._interact()
-			check(scene.fire_fuel>before and scene.wood.carried_count==3,"Fuel transfers one small log to burn time.")
-			scene._process(scene.fire_fuel+0.1)
-			check(not scene.fire_lit and scene.fire_fuel==0.0,"Fire expires without game over.")
+		check(scene._in_reach(fire),"Path reaches fire after carrying wood.")
+		var before:float=scene.fire_fuel
+		scene._interact()
+		check(scene.fire_fuel>before and scene.wood.carried_count==3,"Fuel transfers one small log to burn time.")
+		scene._process(scene.fire_fuel+0.1)
+		check(not scene.fire_lit and scene.fire_fuel==0.0,"Fire expires without game over.")
 	for error in errors:
 		push_error(error)
 	print("Wood system test: ", "PASS" if errors.is_empty() else "FAIL")

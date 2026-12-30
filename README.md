@@ -4,7 +4,7 @@ A cozy, atmospheric isometric pixel-art game about spending quiet time in nature
 
 ## Milestone 02 — A Day in the Woods
 
-Explore Pine Lake, pitch your tent, gather wood, carry it back to camp,
+Arrive at Pine Lake in the morning with a parked SUV. Unpack your camping gear, pitch your tent, gather wood, carry it back to camp,
 split it into firewood and feed the fire. No hunger timers, enemies or game over.
 The terrain, pine trees, tent, wood and cute uncle camper use original pixel-art PNG atlases/sprites.
 See the [uncle camper preview](docs/uncle-camper-preview.png).
@@ -19,13 +19,22 @@ See the [uncle camper preview](docs/uncle-camper-preview.png).
 |---|---|
 | WASD / arrows | Move |
 | Mouse click / tap | Walk or select a tree, pile of wood or fire and approach |
-| R / Action | Chop a selected nearby tree, pick up selected wood, or feed fire |
-| Q / Split | Split one selected large or medium log on the ground (empty hands) |
+| R / Action | Open trunk, place/pack gear, chop, pick up wood, or feed fire |
+| Q / Split | Split one selected log (empty hands), or pack a doused fire kit |
 | G / Drop | Put carried wood on the current tile |
 | E / Tent | Choose nearby tile to place tent, or pack |
 | F / Fire | Place a campfire, then toggle light/douse |
 | T | Switch morning/night palette |
 | Escape | Cancel selection / placement / queued walk |
+
+### Arrive and set up camp
+
+Click the parked SUV and wait until the camper reaches its rear. Press R (Trunk)
+to open it and choose a tent, fire kit, table, or chair. Carry one equipment item
+at a time. Walk to the desired location, press R (Place), then tap an empty
+nearby tile. Select a placed tent/table/chair and press R (Pack). Return to the
+trunk and use Return held gear. Douse the fire with F before packing it with Q.
+Gear cannot be placed until unpacked from the SUV.
 
 Click a tree and wait until the camper arrives, press R to chop, then R to pick
 up the log. Walk back to camp and G to drop it. Press Q three times to turn
@@ -44,6 +53,7 @@ For architecture, decisions, test paths and next steps, start at [HANDOVER.md](H
 godot --headless --editor --import --quit
 godot --headless --script res://tests/smoke_test.gd
 godot --headless --script res://tests/wood_test.gd
+godot --headless --script res://tests/equipment_test.gd
 ```
 
 ## Web export
