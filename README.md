@@ -37,11 +37,25 @@ after unpacking. Layout data lives in `scripts/campsite/pine_lake_layout.gd`.
 ### Arrive and set up camp
 
 Click the parked SUV and wait until the camper reaches its rear. Press R (Trunk)
-to open it and choose a tent, fire kit, table, or chair. Carry one equipment item
+to open it and choose a tent, fire kit, table, chair, or coffee box by tapping the object in the close-up. Carry one equipment item
 at a time. Walk to the desired location, press R (Place), then tap an empty
 nearby tile. Select a placed tent/table/chair and press R (Pack). Return to the
 trunk and use Return held gear. Douse the fire with F before packing it with Q.
 Gear cannot be placed until unpacked from the SUV.
+
+### Coffee prototype
+Place the camp table first, then carry the coffee box from the SUV and select
+the table, R to mount it. Tap the table when within reach to open the four-tool
+close-up (R also opens); close it to return to camp. Tap the tin to add scoops,
+fill the kettle in 100 ml increments and heat it while circling the grinder.
+Tap the dripper to prepare, rinse and load the filter when ready. Drag the hot
+kettle to the dripper or circle directly over the dripper to pour. The first
+30 ml pauses for a four-second bloom. Finish the pour, wait for draining, then
+tap the cup to carry it. R on empty ground sips. Close the view and Q on the
+selected table to pack the box. No score, time limit or failure. Timing and
+ratio are simplified for interaction testing, not a real coffee recipe.
+The close-up art is a static prototype with hotspot and state overlays;
+individual animated item sprites and seated sipping are future work.
 
 Click a tree and wait until the camper arrives, press R to chop, then R to pick
 up the log. Walk back to camp and G to drop it. Press Q three times to turn
@@ -62,6 +76,7 @@ godot --headless --script res://tests/smoke_test.gd
 godot --headless --script res://tests/wood_test.gd
 godot --headless --script res://tests/equipment_test.gd
 godot --headless --script res://tests/map_test.gd
+godot --headless --script res://tests/coffee_test.gd
 ```
 
 ## Web export

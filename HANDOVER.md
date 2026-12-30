@@ -16,11 +16,11 @@ brown backpack), with an eight-direction idle/walk atlas and day/night palettes.
 
 Arrival & camp setup groundwork for Milestone 03: the scene starts in the
 morning beside a parked, original green SUV. Its trunk contains the tent,
-fire kit, camp table and chair. All four have one source-of-truth location:
-trunk, held, or placed on a tile. Approach the SUV, R to open, choose gear,
+fire kit, camp table, chair and coffee box. All five have one source-of-truth location:
+trunk, held, or placed on a tile (coffee box mounts on the table). Approach the SUV, R to open, choose gear,
 walk, R to enter placement mode, and click nearby ground. Pack and return
 gear to the trunk; the fire must be doused before packing. Table/chair are
-placeable props only for now; coffee brewing and sitting are not implemented.
+placeable props; the coffee box mounts on the table. Sitting remains unimplemented.
 
 ## Pine Lake map revision (approved 30×30)
 The arrival map is now 900 cells (previously 400). The lake extends off-grid
@@ -63,7 +63,7 @@ tests/
   equipment_test.gd                    # model, SUV reachability and physical unpack / pack / return
   map_test.gd                          # layout dimensions, shoreline, road, navigation and atlas
 docs/wood-design.md                    # gameplay decisions and exact controls
-.github/workflows/web.yml              # import, all four tests, export and optional Pages publish
+.github/workflows/web.yml              # import, all five tests, export and optional Pages publish
 ```
 
 Keep rules and wood/equipment inventory mutations in `wood_system.gd` and
@@ -100,6 +100,7 @@ godot --headless --script res://tests/smoke_test.gd
 godot --headless --script res://tests/wood_test.gd
 godot --headless --script res://tests/equipment_test.gd
 godot --headless --script res://tests/map_test.gd
+godot --headless --script res://tests/coffee_test.gd
 ```
 All four headless tests passed on Godot 4.8 during the 30×30 map revision. Test coverage:
 projection, movement, tent/fire placement, light toggle, reachability,
@@ -111,9 +112,8 @@ To publish Web, Pages must be enabled; manually run Web build with
 publish_pages=true (or download the ordinary artifact).
 
 ## Known limitations / next steps
-- SUV is parked only, no driving or travel system. Gear trunk has four reusable unique
-  physical items, no arbitrary inventory slots or consumables yet. Brewing and sitting
-  are next.
+- SUV is parked only, no driving or travel system. Gear trunk has five reusable unique
+  physical items, no arbitrary inventory slots or consumables yet. Brewing is a prototype; sitting is next.
 - No persistence across restarts, full inventory, chopping block requirement,
   physics simulation or tree regrowth yet. A stump/log pile persists only for
   this session.
@@ -129,3 +129,20 @@ publish_pages=true (or download the ordinary artifact).
   but do not add complex ECS or backend for a small prototype.
 - Test browser/WebGL, touch on iPad and actual art appearance before claiming
   production ready. Prefer small PRs and keep this handover up to date.
+
+## Coffee interaction prototype
+- `trunk_view.gd` uses the approved muted pastel close-up and direct hotspots;
+  unavailable gear is darkened and labelled OUT (not removed from baked art).
+- `coffee_system.gd` owns beans, grind, kettle volume/heat, filter, bloom,
+  poured volume, drainage and taste; no score or failure. A kettle can heat
+  while grinding. Coffee is not a validated extraction simulation.
+- `coffee_view.gd` is a four-object overlay; drag/circle gestures and buttons
+  for water, heat and finish. Cup can be tapped when ready.
+- `equipment_system.gd` owns the mounted coffee box; table cannot be packed
+  until the box is removed. Cup uses a small carry overlay in the scene.
+- Close-up art resources are original concept mockups cropped/resampled to
+  320x200 game textures. Static art and English hints are first-pass; true
+  independent sprites, animation, audio, and seating need additional work.
+- Test `tests/coffee_test.gd` checks prerequisites, parallel preparation,
+  bloom, volume, drain, physical box transport, cup pickup and packing.
+- Deployment remains manual via Web build / publish_pages on main.

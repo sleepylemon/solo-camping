@@ -16,13 +16,13 @@ func go(scene, at: Vector2i) -> void:
 
 func _run() -> void:
 	var model = Gear.new()
-	check(model.trunk.size()==4 and model.held=="", "Arrival inventory.")
+	check(model.trunk.size()==5 and model.held=="", "Arrival inventory.")
 	check(model.take("tent"), "Take tent.")
 	check(not model.take("chair") and not model.take("tent"), "Only one carried item, no duplicates.")
 	check(not model.place("chair",Vector2i(1,1)), "Cannot place other item.")
 	check(model.place("tent",Vector2i(1,1)) and model.held=="", "Place tent.")
 	check(model.pack("tent") and model.held=="tent", "Pack tent.")
-	check(model.return_held() and model.trunk.size()==4, "Return to trunk.")
+	check(model.return_held() and model.trunk.size()==5, "Return to trunk.")
 	var scene=load("res://scenes/campsite/first_campsite.tscn").instantiate()
 	root.add_child(scene)
 	await process_frame

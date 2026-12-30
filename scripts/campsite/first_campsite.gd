@@ -8,6 +8,11 @@ const WoodArt = preload("res://scripts/campsite/wood_art.gd")
 const WoodSystem = preload("res://scripts/campsite/wood_system.gd")
 const HUD = preload("res://scripts/campsite/campsite_hud.gd")
 const GearSystem = preload("res://scripts/campsite/equipment_system.gd")
+const CoffeeSystem = preload("res://scripts/campsite/coffee_system.gd")
+const CoffeeView = preload("res://scripts/campsite/coffee_view.gd")
+var coffee = CoffeeSystem.new()
+var coffee_view: Control
+var cup_held := false
 const GearArt = preload("res://scripts/campsite/equipment_art.gd")
 const Layout = preload("res://scripts/campsite/pine_lake_layout.gd")
 const CAR_FOOTPRINT := Layout.CAR_FOOTPRINT
@@ -103,13 +108,36 @@ func _build_hud() -> void:
 		"interact": _interact, "split": _split_selected, "drop": _drop_wood,
 		"take": _take_gear, "return_gear": _return_gear, "close_trunk": _close_trunk,
 	})
+	coffee_view = CoffeeView.new()
+	hud.add_child(coffee_view)
+	coffee_view.build(coffee,_close_coffee,_take_cup)
 	_update_hud()
+
+func _open_coffee() -> void:
+	if gear.coffee_on_table and _in_reach(gear.position_of("table")) and _hands_free():
+		steps.clear()
+		coffee_view.open()
+
+func _close_coffee() -> void:
+	coffee_view.drag = false
+	coffee_view.hide()
+
+func _take_cup() -> void:
+	if not coffee.finished or not _hands_free():
+		return
+	cup_held = true
+	_close_coffee()
+	coffee = CoffeeSystem.new()
+	coffee_view.model = coffee
+	coffee_view.last_hint = ""
+	selected = NONE
+	message = "Your coffee is ready. Walk somewhere peaceful, then R to sip."
 
 func _update_hud() -> void:
 	if trunk_open and not _in_reach(CAR_REAR):
 		trunk_open = false
 	hud.status.text = message
-	hud.inventory.text = "PINE LAKE   |   %s   |   Fire: %ds" % [gear.held_description() if gear.held != "" else wood.carry_description(),ceili(fire_fuel)]
+	hud.inventory.text = "PINE LAKE   |   %s   |   Fire: %ds" % ["Coffee cup" if cup_held else (gear.held_description() if gear.held != "" else wood.carry_description()),ceili(fire_fuel)]
 	hud.tent_button.text = "Pack [E]" if tent_cell != NONE else "Tent [E]"
 	hud.fire_button.text = "Douse [F]" if fire_lit else ("Light [F]" if fire_cell != NONE else "Fire [F]")
 	hud.light_button.text = "Morning [T]" if night else "Night [T]"
@@ -129,21 +157,30 @@ func _update_hud() -> void:
 		action = "Feed [R]"
 		enabled = near
 	elif gear.item_at(selected) != "":
-		action = "Pack [R]"
+		if gear.item_at(selected) == "table" and gear.held == "coffee":
+			action = "Set coffee [R]"
+		elif gear.item_at(selected) == "table" and gear.coffee_on_table:
+			action = "Brew [R]"
+		else:
+			action = "Pack [R]"
 		enabled = near
+	elif cup_held:
+		action = "Sip [R]"
+		enabled = _settled()
 	elif gear.held != "":
-		action = "Cancel [R]" if placement != "" else "Place [R]"
-		enabled = _settled() and chopping <= 0.0
+		action = "Select table" if gear.held == "coffee" else ("Cancel [R]" if placement != "" else "Place [R]")
+		enabled = _settled() and chopping <= 0.0 and gear.held != "coffee"
 	hud.action_button.text = action
 	hud.action_button.disabled = not enabled
 	var can_pack_fire := near and selected == fire_cell and fire_cell != NONE and not fire_lit
-	hud.split_button.text = "Pack [Q]" if can_pack_fire else "Split [Q]"
-	hud.split_button.disabled = not can_pack_fire and (not near or wood.largest_at(selected) <= WoodSystem.Tier.SMALL or wood.carried_count != 0 or gear.held != "")
+	var can_pack_coffee: bool = near and gear.coffee_on_table and gear.item_at(selected) == "table" and _hands_free()
+	hud.split_button.text = "Pack [Q]" if can_pack_fire or can_pack_coffee else "Split [Q]"
+	hud.split_button.disabled = not can_pack_fire and not can_pack_coffee and (not near or wood.largest_at(selected) <= WoodSystem.Tier.SMALL or wood.carried_count != 0 or gear.held != "")
 	hud.drop_button.disabled = wood.carried_count == 0 or chopping > 0.0 or not _settled()
 	hud.update_trunk(trunk_open,gear.trunk,gear.held,GearSystem.NAMES,_hands_free())
 
 func _hands_free() -> bool:
-	return wood.carried_count == 0 and gear.held == ""
+	return wood.carried_count == 0 and gear.held == "" and not cup_held
 
 func _close_trunk() -> void:
 	trunk_open = false
@@ -166,6 +203,11 @@ func _return_gear() -> void:
 
 func _process(delta: float) -> void:
 	clock += delta
+	coffee.tick(delta)
+	if (is_instance_valid(coffee_view) and coffee_view.visible) or trunk_open:
+		_update_hud()
+		queue_redraw()
+		return
 	if fire_lit:
 		fire_fuel = maxf(0.0,fire_fuel-delta)
 		if fire_fuel <= 0.0:
@@ -237,6 +279,14 @@ func _walkable(p: Vector2i) -> bool:
 	return in_bounds(p) and not navigation.is_point_solid(p)
 
 func _unhandled_input(event: InputEvent) -> void:
+	if is_instance_valid(coffee_view) and coffee_view.visible:
+		if event is InputEventKey and event.pressed and event.physical_keycode == KEY_ESCAPE:
+			_close_coffee()
+		return
+	if trunk_open and event is InputEventKey and event.pressed:
+		if event.physical_keycode == KEY_ESCAPE:
+			_close_trunk()
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.physical_keycode:
 			KEY_E:
@@ -314,7 +364,14 @@ func _select(target: Vector2i) -> void:
 		elif target == fire_cell:
 			message = "Fire: F to light/douse, R to feed, Q to pack (unlit)."
 		else:
-			message = "Selected %s: R to pack." % GearSystem.NAMES[gear.item_at(target)]
+			if gear.item_at(target) == "table" and gear.coffee_on_table:
+				message = "Coffee table: R to brew, Q to pack coffee."
+				if _in_reach(target) and _hands_free():
+					_open_coffee()
+			elif gear.item_at(target) == "table" and gear.held == "coffee":
+				message = "R to set the coffee box on the table."
+			else:
+				message = "Selected %s: R to pack." % GearSystem.NAMES[gear.item_at(target)]
 	elif _walkable(target):
 		selected = NONE
 		_set_path(target)
@@ -345,6 +402,13 @@ func _in_reach(target: Vector2i) -> bool:
 	return target != NONE and _settled() and absi(target.x-cell.x)+absi(target.y-cell.y)<=1
 
 func _interact() -> void:
+	if cup_held and selected == NONE and _settled():
+		cup_held = false
+		message = "A quiet sip by the lake."
+		return
+	if gear.held == "coffee" and selected == NONE:
+		message = "Select a placed camp table to set down the coffee box."
+		return
 	if chopping <= 0.0 and selected == NONE and gear.held != "" and _settled():
 		_begin_placement(gear.held)
 		return
@@ -364,7 +428,7 @@ func _interact() -> void:
 		chopping = CHOP_DURATION
 		message = "Chopping pine..."
 	elif wood.has_wood(selected):
-		if gear.held != "":
+		if gear.held != "" or cup_held:
 			message = "Place or return your equipment first."
 			return
 		var amount: int = wood.pick_up(selected)
@@ -376,6 +440,11 @@ func _interact() -> void:
 			message = "Added firewood. Stay warm."
 		else:
 			message = "Carry small firewood to fuel the campfire."
+	elif gear.item_at(selected) == "table" and gear.held == "coffee":
+		if gear.mount_coffee():
+			message = "Coffee box on the table. Tap the table to brew."
+	elif gear.item_at(selected) == "table" and gear.coffee_on_table:
+		_open_coffee()
 	elif gear.item_at(selected) != "":
 		_pack_gear(gear.item_at(selected))
 
@@ -387,10 +456,17 @@ func _finish_chop() -> void:
 		chop_target = NONE
 
 func _split_selected() -> void:
+	if gear.coffee_on_table and gear.item_at(selected) == "table" and _in_reach(selected) and _hands_free():
+		if gear.pack_coffee():
+			coffee = CoffeeSystem.new()
+			coffee_view.model = coffee
+			selected = NONE
+			message = "Coffee box packed. Return it to the SUV."
+		return
 	if selected == fire_cell and fire_cell != NONE:
 		_pack_gear("fire")
 		return
-	if gear.held != "":
+	if gear.held != "" or cup_held:
 		message = "Put your equipment down first."
 		return
 	if chopping > 0.0 or not _in_reach(selected) or wood.carried_count > 0:
@@ -521,7 +597,10 @@ func _draw() -> void:
 				else:
 					Art.tree(self,pos,object.variant,night)
 			"suv": GearArt.draw_suv(self,iso(CAR_CENTER),night,trunk_open)
-			"equipment": GearArt.draw_gear(self,pos,object.item,night,false)
+			"equipment":
+				GearArt.draw_gear(self,pos,object.item,night,false)
+				if object.item == "table" and gear.coffee_on_table:
+					GearArt.draw_gear(self,pos+Vector2(0,-12),"coffee",night,true)
 			"stump": WoodArt.sprite(self,pos,0,night)
 			"wood": WoodArt.pile(self,pos,object.items,night)
 			"tent": Art.tent(self, pos, night)
@@ -531,6 +610,10 @@ func _draw() -> void:
 				WoodArt.carry(self,pos,wood.carried_tier,wood.carried_count,night,facing)
 				if gear.held != "":
 					GearArt.draw_gear(self,pos+Vector2(facing*3,-12),gear.held,night,true)
+				if cup_held:
+					var at := pos+Vector2(facing*7,-14)
+					draw_rect(Rect2(at,Vector2(5,5)),Color("#e8dbbd"))
+					draw_rect(Rect2(at+Vector2(5,1),Vector2(2,3)),Color("#b7a88b"),false,1)
 				if chopping > 0.0:
 					WoodArt.sprite(self,pos+Vector2(facing*9,-12-int(sin(clock*16)*6)),4,night)
 

@@ -43,6 +43,7 @@ jobs:
           godot --headless --script res://tests/wood_test.gd
           godot --headless --script res://tests/equipment_test.gd
           godot --headless --script res://tests/map_test.gd
+          godot --headless --script res://tests/coffee_test.gd
       - name: Export Web
         run: |
           mkdir -p build/web
