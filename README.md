@@ -5,7 +5,7 @@ A cozy, atmospheric isometric pixel-art game about spending quiet time in nature
 ## First Campsite — milestone 01
 
 Explore Pine Lake, choose a campsite, pitch your tent and light a fire. No timer,
-survival pressure, enemies or game over. Early original procedural pixel art.
+survival pressure, enemies or game over. Original pine and tent PNG sprites; other visuals are still procedural.
 
 ### Run locally
 
@@ -52,5 +52,5 @@ publish_pages checked. No repository visibility is changed by this project.
 
 ## Design
 
-See [game-design.md](docs/game-design.md). For now, art, controls, and lighting
+See [game-design.md](docs/game-design.md) and the [asset catalogue](assets/README.md). For now, art, controls, and lighting
 are proof-of-concept. There is no persistent save, weather, sound, or inventory yet.

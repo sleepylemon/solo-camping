@@ -1,5 +1,17 @@
 extends RefCounted
-## 1 pixel = 1 logical viewport pixel. No external assets or filters.
+## 1 pixel = 1 logical viewport pixel. Sprite PNGs and procedural effects.
+const PINES_DAY = [
+	preload("res://assets/sprites/forest/pine_1_day.png"),
+	preload("res://assets/sprites/forest/pine_2_day.png"),
+	preload("res://assets/sprites/forest/pine_3_day.png"),
+]
+const PINES_NIGHT = [
+	preload("res://assets/sprites/forest/pine_1_night.png"),
+	preload("res://assets/sprites/forest/pine_2_night.png"),
+	preload("res://assets/sprites/forest/pine_3_night.png"),
+]
+const TENT_DAY = preload("res://assets/sprites/camping/tent_day.png")
+const TENT_NIGHT = preload("res://assets/sprites/camping/tent_night.png")
 static func poly(canvas: Node2D, at: Vector2, points: Array, c: Color) -> void:
 	var verts := PackedVector2Array()
 	for point: Vector2 in points:
@@ -34,35 +46,11 @@ static func ripple(c: Node2D, p: Vector2, time: float, offset: int) -> void:
 	rect(c,p,2+wave,3,3,1,"#4c7786")
 
 static func tree(c: Node2D, p: Vector2, variant: int, night: bool) -> void:
-	var deep := Color("#1b3531" if night else "#355745")
-	var dark := Color("#274238" if night else "#496e52")
-	var mid := Color("#3b5946" if night else "#64855b")
-	var light := Color("#52715a" if night else "#85a270")
-	var tall := variant * 4
-	poly(c,p,[Vector2(-12,0),Vector2(0,-5),Vector2(13,1),Vector2(1,6)],Color("#213a32aa"))
-	rect(c,p,-2,-12,4,14,"#6a5946")
-	rect(c,p,0,-10,2,10,"#4e4238")
-	for i in 3:
-		var base_y := -8 - i * 9 - tall
-		var width := 13 - i * 3
-		var top := -24 - i * 9 - tall
-		poly(c,p,[Vector2(-width,base_y),Vector2(0,top),Vector2(width,base_y),Vector2(0,base_y+5)],deep)
-		poly(c,p,[Vector2(-width+2,base_y-1),Vector2(0,top+2),Vector2(0,base_y+3)],mid)
-		poly(c,p,[Vector2(0,top+2),Vector2(width-2,base_y-1),Vector2(0,base_y+3)],dark)
-		rect(c,p,-width+4,base_y-2,4,1,light.to_html())
-		rect(c,p,-2,top+5,2,2,light.to_html())
-	rect(c,p,-1,-48-tall,2,2,light.to_html())
+	var texture: Texture2D = (PINES_NIGHT if night else PINES_DAY)[clampi(variant, 0, 2)]
+	c.draw_texture(texture, p - Vector2(20, 58))
 
 static func tent(c: Node2D, p: Vector2, night: bool) -> void:
-	poly(c,p,[Vector2(-18,0),Vector2(-3,-9),Vector2(19,0),Vector2(3,10)],Color("#1a2a29aa"))
-	poly(c,p,[Vector2(-17,0),Vector2(-7,-23),Vector2(8,-16),Vector2(19,2),Vector2(3,10)],Color("#4a3b33"))
-	poly(c,p,[Vector2(-15,-1),Vector2(-7,-21),Vector2(7,-15),Vector2(-1,6)],Color("#efc084" if night else "#e5a866"))
-	poly(c,p,[Vector2(-7,-21),Vector2(7,-15),Vector2(17,1),Vector2(3,8)],Color("#b8734b"))
-	poly(c,p,[Vector2(-1,6),Vector2(7,-15),Vector2(17,1),Vector2(3,8)],Color("#d9955d"))
-	poly(c,p,[Vector2(3,6),Vector2(7,-8),Vector2(12,2)],Color("#4c3e37"))
-	rect(c,p,-16,1,2,2,"#d6bd90")
-	rect(c,p,18,2,2,2,"#d6bd90")
-	rect(c,p,-6,-20,3,1,"#ffe1a6")
+	c.draw_texture(TENT_NIGHT if night else TENT_DAY, p - Vector2(22, 35))
 
 static func glow(c: Node2D, p: Vector2, night: bool) -> void:
 	if night:

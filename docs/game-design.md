@@ -11,10 +11,10 @@ A slow-living game, not a survival challenge. No enemies, hunger timers or game 
 - Mouse/tap pathfinding, keyboard movement and camera tracking
 - Pitch and pack a tent; make, light and douse a campfire
 - Manual morning/night palette switch
-- Procedural pixel art placeholders rendered in the game engine
+- Original pine and tent sprite PNGs, with procedural placeholders for other visuals
 - Web export with Compatibility and no threads
 
 ## Next
-Replace placeholder art with coherent sprite sheets, improve walk animation and touch UX,
+Expand the Pine & Shelter sprite pack with coherent sprite sheets, improve walk animation and touch UX,
 add natural sounds (original or licensed), make ambient lighting and weather more expressive,
 then design the inventory and daily activities. Test on desktop and iPad early.
