@@ -22,6 +22,23 @@ walk, R to enter placement mode, and click nearby ground. Pack and return
 gear to the trunk; the fire must be doused before packing. Table/chair are
 placeable props only for now; coffee brewing and sitting are not implemented.
 
+## Pine Lake map revision (approved 30×30)
+The arrival map is now 900 cells (previously 400). The lake extends off-grid
+along the left shoreline; the campsite clearing is centered at (8,15).
+The short, three-tile-wide dirt access road occupies x=23..29, y=2..4,
+enters from the right edge, and ends at the parked SUV. No through-road.
+The camper starts at (23,5), beside the vehicle. Camera still follows the
+camper at the original logical scale; the concept overview was not a gameplay
+camera view.
+
+The authored character grid in `pine_lake_layout.gd` matches the approved
+layout; edit its 30 rows (y) and 30 columns (x) to move terrain, trees and
+ground decoration. Coordinate constants for arrival/camp/car live there as
+well. Dirt road lane rows in the day/night atlas are 9..11. Small rocks and
+bushes are decorative only; gear placement hides the decoration. Keep the
+start, trunk access and campsite mutually reachable. Altering terrain or
+collision requires re-running the map and gear tests.
+
 ## Architecture
 ```text
 scenes/campsite/first_campsite.tscn     # active scene
@@ -30,7 +47,8 @@ scripts/campsite/
   campsite_hud.gd                      # UI only, callback injection (no gameplay mutation)
   wood_system.gd                       # pure model: tier, piles, stump state, carry and processing
   wood_art.gd                          # atlas draw helpers for log/stump/axe/carry
-  terrain_art.gd                       # edge-mask and terrain atlas drawing
+  pine_lake_layout.gd                  # authored map and arrival/road/camp coordinates
+  terrain_art.gd                       # terrain atlas, edge mask, road and ground props
   equipment_system.gd                  # single-location gear model: trunk/held/placed
   equipment_art.gd                     # SUV open/closed and gear atlas
   camper_art.gd                        # character atlas, 8-direction mapping and idle/walk playback
@@ -43,8 +61,9 @@ tests/
   smoke_test.gd                        # existing camp and movement regression
   wood_test.gd                         # model and end-to-end wood flow
   equipment_test.gd                    # model, SUV reachability and physical unpack / pack / return
+  map_test.gd                          # layout dimensions, shoreline, road, navigation and atlas
 docs/wood-design.md                    # gameplay decisions and exact controls
-.github/workflows/web.yml              # import, all three tests, export and optional Pages publish
+.github/workflows/web.yml              # import, all four tests, export and optional Pages publish
 ```
 
 Keep rules and wood/equipment inventory mutations in `wood_system.gd` and
@@ -60,8 +79,8 @@ and legacy top-level scripts; it is not the current entry point.
 - Grid position: Vector2i; projected by iso() and unproject(). AStarGrid2D is
   initialized once; lake, trees, SUV 3×2 footprint, and placed equipment are solid.
 - EquipmentSystem owns each unique item location. Wood and gear share hands;
-  scene prevents holding both. SUV footprint is reserved at (12,10) size 3×2;
-  rear interaction cell is (14,11). Trunk UI is only accessible from reach.
+  scene prevents holding both. SUV footprint is reserved at (23,3) size 3×2;
+  rear interaction cell is (25,4). Trunk UI is only accessible from reach.
   Tent/fire cell getters derive from gear model, not duplicate state.
 - WoodSystem contains dictionary cell -> pile of tier integers, sorted largest
   first; stump lookup and homogeneous carried tier/count. Log ratios preserve
@@ -80,11 +99,12 @@ godot --headless --editor --import --quit
 godot --headless --script res://tests/smoke_test.gd
 godot --headless --script res://tests/wood_test.gd
 godot --headless --script res://tests/equipment_test.gd
+godot --headless --script res://tests/map_test.gd
 ```
-All three headless tests passed during milestone implementation. Test coverage:
+All four headless tests passed on Godot 4.8 during the 30×30 map revision. Test coverage:
 projection, movement, tent/fire placement, light toggle, reachability,
 chop, stump/nav update, duplicate prevention, carry/drop, split, fuel, and camper atlas
-dimensions/direction/frame selection, and SUV/gear ownership and placement.
+dimensions/direction/frame selection, SUV/gear ownership and placement, and map/road/shore connectivity.
 Headless tests cannot verify appearance or browser/touch usability. Manually
 play in Godot and test web/iPad. CI uses matching export templates.
 To publish Web, Pages must be enabled; manually run Web build with
@@ -101,8 +121,9 @@ publish_pages=true (or download the ordinary artifact).
   animation. The uncle has a dedicated idle/walk sprite sheet, but carry and
   axe poses are still overlays; bespoke carrying/chopping frames are future work.
 - Tree canopy hit region is approximate, no full pixel hit-test.
-- Need refine shoreline corners, add rocks/flowers/bushes as decorative assets,
-  more natural dirt transitions, and richer visual feedback.
+- Need refine shoreline corners, add more decorative variety and more natural
+  dirt transitions, and richer visual feedback. Some isolated forest pockets
+  can be opened by chopping trees; no road/camp/trunk route requires chopping.
 - Next refactor movement/navigation and equipment placement into independent
   modules when adding more objects. Consider explicit item IDs and save model,
   but do not add complex ECS or backend for a small prototype.

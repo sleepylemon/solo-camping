@@ -9,9 +9,11 @@ const WoodSystem = preload("res://scripts/campsite/wood_system.gd")
 const HUD = preload("res://scripts/campsite/campsite_hud.gd")
 const GearSystem = preload("res://scripts/campsite/equipment_system.gd")
 const GearArt = preload("res://scripts/campsite/equipment_art.gd")
-const CAR_FOOTPRINT := Rect2i(12,10,3,2)
-const CAR_REAR := Vector2i(14,11)
-const CAR_CENTER := Vector2(13,10.5)
+const Layout = preload("res://scripts/campsite/pine_lake_layout.gd")
+const CAR_FOOTPRINT := Layout.CAR_FOOTPRINT
+const CAR_REAR := Layout.CAR_REAR
+const CAR_CENTER := Layout.CAR_CENTER
+const CAMPSITE := Layout.CAMPSITE
 var gear = GearSystem.new()
 var trunk_open := false
 const CHOP_DURATION := 1.1
@@ -23,12 +25,13 @@ var chop_target := Vector2i(-1,-1)
 var fire_fuel := 0.0
 var terrain_edges: Dictionary = {}
 var hud: CanvasLayer
-const SIZE := 20
+const SIZE := Layout.SIZE
 const HALF_TILE := Vector2(16, 8)
 const NONE := Vector2i(-1, -1)
 const DIRECTIONS := [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1)]
-const START := Vector2i(10, 12)
+const START := Layout.START
 var trees: Dictionary = {}
+var decorations: Dictionary = {}
 var lake: Dictionary = {}
 var tiles: Dictionary = {}
 var navigation := AStarGrid2D.new()
@@ -75,15 +78,15 @@ func _generate_map() -> void:
 	for y in SIZE:
 		for x in SIZE:
 			var p := Vector2i(x, y)
-			var shore := Vector2((x - 3.0) / 4.5, (y - 10.0) / 6.5).length()
-			var is_lake := shore < 1.0
-			var clearing := Vector2(x - 10.0, y - 11.0).length() < 4.6
+			var tile := Layout.at(p)
 			tiles[p] = rng.randi_range(0, 3)
-			if is_lake:
+			if tile == "~":
 				lake[p] = true
-			elif not clearing and rng.randf() < 0.25 and x > 0 and y > 0:
-				trees[p] = rng.randi_range(0, 2)
-			navigation.set_point_solid(p, is_lake or trees.has(p))
+			elif tile in ["1", "2", "3"]:
+				trees[p] = int(tile) - 1
+			elif tile in ["r", "b"]:
+				decorations[p] = tile
+			navigation.set_point_solid(p, lake.has(p) or trees.has(p))
 	for x in range(CAR_FOOTPRINT.position.x,CAR_FOOTPRINT.end.x):
 		for y in range(CAR_FOOTPRINT.position.y,CAR_FOOTPRINT.end.y):
 			var p := Vector2i(x,y)
@@ -478,7 +481,9 @@ func _draw() -> void:
 		for x in SIZE:
 			var p := Vector2i(x, y)
 			var pos := iso(Vector2(p))
-			TerrainArt.draw_tile(self,pos,int(tiles.get(p,0)),lake.has(p),night,_is_dirt(p),int(terrain_edges.get(p,0)))
+			TerrainArt.draw_tile(self,pos,int(tiles.get(p,0)),lake.has(p),night,_is_dirt(p),int(terrain_edges.get(p,0)),p.y - Layout.ROAD.position.y if Layout.is_road(p) else -1)
+			if decorations.has(p) and gear.item_at(p) == "" and not wood.has_wood(p):
+				TerrainArt.draw_decoration(self,pos,decorations[p],night)
 			if placement != "" and _walkable(p) and not wood.has_wood(p) and not wood.stumps.has(p) and p != cell and p != next_cell and p.distance_to(cell) <= 3.0:
 				Art.outline_tile(self, pos)
 			if lake.has(p) and (x + y) % 3 == 0:
@@ -530,4 +535,4 @@ func _draw() -> void:
 					WoodArt.sprite(self,pos+Vector2(facing*9,-12-int(sin(clock*16)*6)),4,night)
 
 func _is_dirt(p: Vector2i) -> bool:
-	return CAR_FOOTPRINT.grow(1).has_point(p) or Vector2(p-Vector2i(10,11)).length()<3.4 or (p.x>=10 and absi(p.y-p.x-1)<2)
+	return Layout.is_dirt(p)

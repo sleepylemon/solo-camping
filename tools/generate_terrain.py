@@ -49,14 +49,27 @@ def tile(kind,variant,period,edges=(),seed=0):
 if __name__ == '__main__':
     out=ROOT.parent/'assets/tiles'
     out.mkdir(parents=True,exist_ok=True)
-    # 16 columns. Rows 0..3 grass variants, 4..7 water variants, 8 dirt.
+    # 16 columns. Rows 0..3 grass variants, 4..7 water variants, 8 dirt, 9..11 road lanes.
     # Column = edges bitmask (E,W,S,N); dirt uses column = variant.
     for period in ('day','night'):
-        atlas=Image.new('RGBA',(512,144))
+        atlas=Image.new('RGBA',(512,192))
         for variant in range(4):
             for mask in range(16):
                 edges=[e for i,e in enumerate(('E','W','S','N')) if mask & (1<<i)]
                 for kind,row in [('grass',variant),('water',4+variant)]:
                     atlas.alpha_composite(tile(kind,variant,period,edges,300+variant*43+mask*11),(mask*32,row*16))
             atlas.alpha_composite(tile('dirt',variant,period,(),500+variant*43),(variant*32,128))
+            # Road runs along grid x. Parallel ruts in the two outer lanes.
+            for lane in range(3):
+                road = tile('dirt',variant,period,(),500+variant*43)
+                pix = road.load()
+                for y in range(16):
+                    for x in range(32):
+                        red,green,blue,alpha = pix[x,y]
+                        if not alpha: continue
+                        v = ((y+.5-8)/8-(x+.5-16)/16)/2
+                        rut = (lane==0 and abs(v-.06)<.095) or (lane==2 and abs(v+.06)<.095)
+                        add = -20 if rut else (3 if lane==1 else -4)
+                        pix[x,y] = tuple(max(0,min(255,c+add)) for c in (red,green,blue))+(alpha,)
+                atlas.alpha_composite(road,(variant*32,(9+lane)*16))
         atlas.save(out/f'terrain_{period}.png')

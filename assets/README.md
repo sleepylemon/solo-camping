@@ -7,7 +7,7 @@ Use nearest-neighbor filtering, no smoothing or fractional scaling.
 | --- | --- | --- | --- | --- |
 | Pine | sprites/forest/pine_*.png | 40×64 px | (20,58) | 3 sizes × day/night |
 | Tent | sprites/camping/tent_*.png | 44×44 px | (22,35) | day/night |
-| Terrain | tiles/terrain_{day,night}.png | 512×144 px atlas | (16,8) per tile | 4 variants, land/water edge masks, dirt |
+| Terrain | tiles/terrain_{day,night}.png | 512×192 px atlas | (16,8) per tile | 4 variants, land/water edge masks, dirt, 3 road lanes |
 | Wood | sprites/wood/wood_{day,night}.png | 200×32 px atlas | (20,23) per frame | stump, large, medium, small, axe |
 | Camper | sprites/camper/uncle_{day,night}.png | 160×320 px atlas | (16,35) per 32×40 frame | 8 directions, idle + 4 walk frames |
 | SUV | sprites/equipment/suv_{day,night}.png | 192×64 atlas (2 × 96×64) | (48,45) | trunk open/closed |

@@ -27,6 +27,13 @@ See the [uncle camper preview](docs/uncle-camper-preview.png).
 | T | Switch morning/night palette |
 | Escape | Cancel selection / placement / queued walk |
 
+### Pine Lake layout
+
+The 30×30 map has a lakeshore on the left, spacious forest and a clearing
+for camping. A short dirt road enters at the upper-right and ends at the
+parked SUV. The camper starts next to the vehicle; walk to the lakeshore
+after unpacking. Layout data lives in `scripts/campsite/pine_lake_layout.gd`.
+
 ### Arrive and set up camp
 
 Click the parked SUV and wait until the camper reaches its rear. Press R (Trunk)
@@ -54,6 +61,7 @@ godot --headless --editor --import --quit
 godot --headless --script res://tests/smoke_test.gd
 godot --headless --script res://tests/wood_test.gd
 godot --headless --script res://tests/equipment_test.gd
+godot --headless --script res://tests/map_test.gd
 ```
 
 ## Web export

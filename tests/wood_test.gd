@@ -36,11 +36,11 @@ func _run() -> void:
 		scene._process(0.2)
 	scene._interact()
 	scene._take_gear("fire")
-	scene._select(scene.START)
+	scene._select(scene.CAMPSITE)
 	for i in 100:
 		scene._process(0.2)
 	scene._toggle_fire()
-	var fire := Vector2i(10,11)
+	var fire: Vector2i = scene.CAMPSITE + Vector2i(0,-1)
 	scene._place(fire)
 	check(scene.fire_cell==fire,"Fire kit from SUV can be placed.")
 	var tree: Vector2i = scene.NONE

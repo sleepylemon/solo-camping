@@ -30,22 +30,22 @@ func _run() -> void:
 	for i in 4:
 		if CamperArt.animation_frame(true,(float(i)+0.1)/9.0) != i+1:
 			errors.append("Camper walk frame is incorrect.")
-	for y in 20:
-		for x in 20:
+	for y in scene.SIZE:
+		for x in scene.SIZE:
 			var p := Vector2i(x, y)
 			if scene.unproject(scene.iso(Vector2(p))) != p:
 				errors.append("Isometric coordinate round trip failed.")
 	if not scene._walkable(scene.START):
 		errors.append("Spawn is blocked.")
-	var tent := Vector2i(11,12)
+	var tent: Vector2i = scene.CAMPSITE + Vector2i(1,0)
 	scene._toggle_tent()
 	scene._place(tent)
 	if scene.tent_cell != scene.NONE:
 		errors.append("Cannot pitch a tent before unpacking SUV.")
 	_take(scene,"tent")
-	_walk(scene,scene.START)
+	_walk(scene,scene.CAMPSITE)
 	scene._toggle_tent()
-	scene._place(scene.START)
+	scene._place(scene.CAMPSITE)
 	if scene.tent_cell != scene.NONE:
 		errors.append("Tent placement on player should be rejected.")
 	scene._place(tent)
@@ -58,8 +58,8 @@ func _run() -> void:
 	scene._interact()
 	scene._return_gear()
 	scene._take_gear("fire")
-	_walk(scene,scene.START)
-	var fire := Vector2i(10,11)
+	_walk(scene,scene.CAMPSITE)
+	var fire: Vector2i = scene.CAMPSITE + Vector2i(0,-1)
 	scene._toggle_fire()
 	scene._place(fire)
 	if scene.fire_cell != fire or not scene.fire_lit or scene._walkable(fire):
@@ -71,13 +71,13 @@ func _run() -> void:
 	scene._toggle_light()
 	if scene.night == was_night:
 		errors.append("Lighting toggle failed.")
-	scene._select(Vector2i(12, 12))
+	scene._select((scene.CAMPSITE + Vector2i(2,0)))
 	if scene.steps.is_empty():
 		errors.append("Click-to-walk path failed.")
 	# Allow actual movement and redraw steps to run.
 	for i in 40:
 		scene._process(0.2)
-	if scene.cell != Vector2i(12, 12):
+	if scene.cell != (scene.CAMPSITE + Vector2i(2,0)):
 		errors.append("Camper failed to reach clicked tile.")
 	for error in errors:
 		push_error(error)
