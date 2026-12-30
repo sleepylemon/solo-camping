@@ -1,0 +1,128 @@
+extends SceneTree
+const Responsive = preload("res://scripts/campsite/responsive_layout.gd")
+const Coffee = preload("res://scripts/campsite/coffee_system.gd")
+var errors: Array[String] = []
+
+func _initialize() -> void:
+	call_deferred("_run")
+
+func check(ok: bool, why: String) -> void:
+	if not ok:
+		errors.append(why)
+
+func inside(r: Rect2, view: Vector2) -> bool:
+	return Rect2(Vector2.ZERO,view).grow(1.0).encloses(r)
+
+func click(view: Control,p: Vector2) -> void:
+	var event := InputEventMouseButton.new()
+	event.position = p
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.pressed = true
+	view._gui_input(event)
+	event.pressed = false
+	view._gui_input(event)
+
+func click_root(p: Vector2) -> void:
+	var event := InputEventMouseButton.new()
+	event.position = p
+	event.global_position = p
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.pressed = true
+	root.push_input(event,true)
+	event.pressed = false
+	root.push_input(event,true)
+
+func _run() -> void:
+	var s = load("res://scenes/campsite/first_campsite.tscn").instantiate()
+	root.add_child(s)
+	await process_frame
+	var sizes := [Vector2i(320,568),Vector2i(390,844),Vector2i(430,932),Vector2i(768,1024),Vector2i(568,320),Vector2i(844,390),Vector2i(1024,768),Vector2i(1280,720)]
+	for target: Vector2i in sizes:
+		root.size = target
+		await process_frame
+		await process_frame
+		await process_frame
+		var view: Vector2 = root.get_visible_rect().size
+		var tall := target.y > target.x
+		var tag := str(target)
+		print("Responsive ",target," -> ",view," zoom ",s.camera.zoom)
+		check(s.portrait_mode == tall and s.hud.tall == tall, "Orientation "+tag)
+		check(absf(view.aspect()-Vector2(target).aspect()) < 0.015,"No letterboxing "+tag)
+		check(s.camera.zoom == Vector2.ONE*(3.0 if tall else 1.0),"Uniform camera scale "+tag)
+		check(s.hud.trunk_panel.size.is_equal_approx(view) and s.coffee_view.size.is_equal_approx(view),"Modal coverage "+tag)
+		check(inside(s.hud.top.get_rect(),view) and inside(s.hud.bottom.get_rect(),view),"HUD fits "+tag)
+		for b: Button in [s.hud.tent_button,s.hud.fire_button,s.hud.light_button,s.hud.action_button,s.hud.split_button,s.hud.drop_button]:
+			check(inside(b.get_global_rect(),view),"HUD button inside "+tag+" "+b.text)
+		var trunk: Control = s.hud.trunk_panel
+		check(inside(trunk.art_rect,view),"Trunk art inside "+tag)
+		check(inside(trunk.close_button.get_rect(),view) and inside(trunk.return_button.get_rect(),view),"Trunk controls inside "+tag)
+		for item in trunk.zones:
+			check(trunk.art_rect.encloses(trunk.zones[item]),"Trunk hotspot inside art "+tag+" "+item)
+			var b: Button = trunk.item_buttons[item]
+			check(b.visible == tall,"List visibility "+tag)
+			if tall:
+				check(b.size.y >= 40 and inside(b.get_rect(),view),"Touch target "+tag+" "+item)
+		var coffee: Control = s.coffee_view
+		check(inside(coffee.art_rect,view),"Coffee art inside "+tag)
+		for z: Rect2 in [coffee.beans_rect,coffee.grinder_rect,coffee.drip_rect,coffee.kettle_rect]:
+			check(coffee.art_rect.encloses(z),"Coffee hotspot inside art "+tag)
+		for b: Button in [coffee.close_button,coffee.fill_button,coffee.heat_button,coffee.finish_button,coffee.take_button]:
+			check(inside(b.get_rect(),view),"Coffee controls inside "+tag+" "+b.text)
+			if tall:
+				check(b.size.y>=44,"Coffee touch target "+tag)
+		if tall:
+			check(coffee.stat_rect.end.y<=coffee.hint.position.y,"Coffee stats do not overlap hint "+tag)
+		# The resized hotspot must actually call the same model logic.
+		var old = s.coffee
+		var model = Coffee.new()
+		coffee.model = model
+		click(coffee,coffee.beans_rect.get_center())
+		check(model.beans == 1,"Bean tap maps correctly "+tag)
+		var center: Vector2 = coffee.grinder_rect.get_center()
+		var event := InputEventMouseButton.new()
+		event.button_index=MOUSE_BUTTON_LEFT
+		event.pressed=true
+		event.position=center+Vector2(10,0)
+		coffee._gui_input(event)
+		for i in range(1,12):
+			var m := InputEventMouseMotion.new()
+			m.position=center+Vector2.from_angle(i*PI/6.0)*10.0
+			coffee._gui_input(m)
+		check(model.grind>0.0,"Circular grinder gesture works "+tag)
+		coffee.apply_layout(view,tall)
+		check(not coffee.drag and model.beans==1 and model.grind>0.0,"Resize cancels stale drag without losing progress "+tag)
+		coffee.model = old
+		# The transformed camera coordinates still round trip to a world tile.
+		s.camera.force_update_scroll()
+		var tile: Vector2i = s.START
+		var screen: Vector2 = s.get_global_transform_with_canvas()*s.iso(Vector2(tile))
+		check(s.unproject(s.get_global_transform_with_canvas().affine_inverse()*screen)==tile,"Touch world projection "+tag)
+	# Actual trunk selection uses the mapped position, not the old fixed rectangle.
+	root.size=Vector2i(390,844)
+	await process_frame
+	await process_frame
+	s._select(s.CAR_REAR)
+	for i in 100:
+		s._process(0.15)
+	s._interact()
+	s._process(0.01)
+	var trunk: Control=s.hud.trunk_panel
+	check(trunk.visible,"Open portrait trunk.")
+	click_root(trunk.zones["coffee"].get_center())
+	await process_frame
+	check(s.gear.held=="coffee" and not s.trunk_open,"Portrait trunk hotspot takes gear.")
+	# Rotate an open coffee modal; it must keep the same model, and an actual
+	# viewport-dispatched tap works on the remapped bean tin.
+	s.coffee_view.open()
+	s.coffee.scoop()
+	root.size=Vector2i(844,390)
+	await process_frame
+	await process_frame
+	check(s.coffee_view.visible and s.coffee.beans==1,"Rotation preserves visible coffee state.")
+	click_root(s.coffee_view.beans_rect.get_center())
+	await process_frame
+	check(s.coffee.beans==2,"Viewport-dispatched coffee tap after rotation.")
+	for error in errors:
+		push_error(error)
+	print("Responsive test: ","PASS" if errors.is_empty() else "FAIL")
+	quit(0 if errors.is_empty() else 1)

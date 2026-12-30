@@ -1,6 +1,7 @@
 extends Node2D
 ## Small, deterministic isometric playground. All procedural artwork is original.
 
+const Responsive = preload("res://scripts/campsite/responsive_layout.gd")
 const Art = preload("res://scripts/campsite/pixel_art.gd")
 const CamperArt = preload("res://scripts/campsite/camper_art.gd")
 const TerrainArt = preload("res://scripts/campsite/terrain_art.gd")
@@ -58,6 +59,8 @@ var camper_direction := CamperArt.DEFAULT_DIRECTION
 var clock := 0.0
 var night := false
 var camera: Camera2D
+var portrait_mode := false
+var applied_view := Vector2.ZERO
 var message := "Just arrived! Tap your SUV, walk to the trunk and unpack gear."
 
 func _ready() -> void:
@@ -67,6 +70,26 @@ func _ready() -> void:
 	add_child(camera)
 	camera.make_current()
 	_build_hud()
+	get_window().size_changed.connect(_queue_responsive_layout)
+	_apply_responsive_layout()
+
+func _queue_responsive_layout() -> void:
+	_apply_responsive_layout.call_deferred()
+
+func _apply_responsive_layout() -> void:
+	var window := get_window()
+	portrait_mode = Responsive.portrait(window.size)
+	var base := Responsive.base_size(portrait_mode)
+	if window.content_scale_size != base:
+		window.content_scale_size = base
+	var view := get_viewport().get_visible_rect().size
+	# A tall display gets the approved close view. Both axes share one scale.
+	camera.zoom = Vector2.ONE * (3.0 if portrait_mode else 1.0)
+	if view != applied_view or hud.tall != portrait_mode:
+		applied_view = view
+		hud.apply_layout(view,portrait_mode)
+		coffee_view.apply_layout(view,portrait_mode)
+	_update_hud()
 
 func iso(p: Vector2) -> Vector2:
 	return Vector2((p.x - p.y) * HALF_TILE.x, (p.x + p.y) * HALF_TILE.y)
@@ -140,10 +163,11 @@ func _update_hud() -> void:
 	if trunk_open and not _in_reach(CAR_REAR):
 		trunk_open = false
 	hud.status.text = message
-	hud.inventory.text = "PINE LAKE   |   %s   |   Fire: %ds" % ["Coffee cup" if cup_held else (gear.held_description() if gear.held != "" else wood.carry_description()),ceili(fire_fuel)]
-	hud.tent_button.text = "Pack [E]" if tent_cell != NONE else "Tent [E]"
-	hud.fire_button.text = "Douse [F]" if fire_lit else ("Light [F]" if fire_cell != NONE else "Fire [F]")
-	hud.light_button.text = "Morning [T]" if night else "Night [T]"
+	var carried: String = "Coffee cup" if cup_held else (gear.held_description() if gear.held != "" else wood.carry_description())
+	hud.inventory.text = "PINE LAKE\n%s • %s • Fire %ds" % ["Night" if night else "Morning",carried,ceili(fire_fuel)] if portrait_mode else "PINE LAKE   |   %s   |   Fire: %ds" % [carried,ceili(fire_fuel)]
+	hud.tent_button.text = hud.touch_label("Pack tent [E]" if tent_cell != NONE else "Tent [E]")
+	hud.fire_button.text = hud.touch_label("Douse [F]" if fire_lit else ("Light [F]" if fire_cell != NONE else "Fire [F]"))
+	hud.light_button.text = hud.touch_label("Morning [T]" if night else "Night [T]")
 	var near := _in_reach(selected) and chopping <= 0.0 and not seated
 	var action := "Action [R]"
 	var enabled := false
@@ -179,12 +203,13 @@ func _update_hud() -> void:
 	elif gear.held != "":
 		action = "Select table" if gear.held == "coffee" else ("Cancel [R]" if placement != "" else "Place [R]")
 		enabled = _settled() and chopping <= 0.0 and gear.held != "coffee"
-	hud.action_button.text = action
+	hud.action_button.text = hud.touch_label(action)
 	hud.action_button.disabled = not enabled
 	var can_pack_fire := near and selected == fire_cell and fire_cell != NONE and not fire_lit
 	var can_pack_coffee: bool = near and gear.coffee_on_table and gear.item_at(selected) == "table" and _hands_free()
 	var can_pack_chair: bool = near and gear.item_at(selected) == "chair" and _hands_free()
-	hud.split_button.text = "Pack [Q]" if can_pack_fire or can_pack_coffee or gear.item_at(selected) == "chair" else "Split [Q]"
+	hud.split_button.text = hud.touch_label("Pack [Q]" if can_pack_fire or can_pack_coffee or gear.item_at(selected) == "chair" else "Split [Q]")
+	hud.drop_button.text = hud.touch_label("Drop [G]")
 	hud.split_button.disabled = not can_pack_fire and not can_pack_coffee and not can_pack_chair and (not near or wood.largest_at(selected) <= WoodSystem.Tier.SMALL or wood.carried_count != 0 or gear.held != "")
 	hud.drop_button.disabled = seated or wood.carried_count == 0 or chopping > 0.0 or not _settled()
 	hud.update_trunk(trunk_open,gear.trunk,gear.held,GearSystem.NAMES,_hands_free())

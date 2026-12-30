@@ -1,5 +1,6 @@
 extends Control
 ## UI: one tabletop, four direct hotspots. Model lives outside this view.
+const Responsive = preload("res://scripts/campsite/responsive_layout.gd")
 const TABLE = preload("res://assets/sprites/coffee/table.png")
 var model
 var exit_action: Callable
@@ -10,6 +11,15 @@ var fill_button: Button
 var heat_button: Button
 var finish_button: Button
 var take_button: Button
+var close_button: Button
+var heading: Label
+var tall := false
+var art_rect := Rect2()
+var stat_rect := Rect2()
+var grinder_rect := Rect2()
+var drip_rect := Rect2()
+var kettle_rect := Rect2()
+var beans_rect := Rect2()
 var active := ""
 var drag := false
 var angle := 0.0
@@ -26,39 +36,82 @@ func build(m, on_exit: Callable, on_take: Callable) -> void:
 	model = m
 	exit_action = on_exit
 	take_action = on_take
-	size = Vector2(640,360)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	var close := _button("Close",Vector2(540,25),exit_action)
-	close.size.x = 78
-	hint = Label.new()
-	hint.position = Vector2(32,298)
-	hint.size = Vector2(576,22)
+	close_button = _button("Close",exit_action)
+	heading = _label("Pour-over coffee",22)
+	hint = _label("",14)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint.add_theme_font_size_override("font_size",12)
-	add_child(hint)
-	info = Label.new()
-	info.position = Vector2(24,5)
-	info.size = Vector2(592,18)
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	info = _label("",12)
 	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	info.add_theme_font_size_override("font_size",11)
-	add_child(info)
-	fill_button = _button("+100 ml",Vector2(111,325),_fill)
-	heat_button = _button("Heat water",Vector2(201,325),_heat)
-	finish_button = _button("Finish pour",Vector2(311,325),_finish)
-	take_button = _button("Take cup",Vector2(421,325),_take)
+	fill_button = _button("+100 ml",_fill)
+	heat_button = _button("Heat water",_heat)
+	finish_button = _button("Finish pour",_finish)
+	take_button = _button("Take cup",_take)
+	apply_layout(Vector2(640,360),false)
 	_say("Tap the bean tin, kettle or dripper; circle the grinder.")
 	hide()
 
-func _button(title: String, at: Vector2, cb: Callable) -> Button:
+func _button(title: String, cb: Callable) -> Button:
 	var b := Button.new()
 	b.text = title
-	b.position = at
-	b.size = Vector2(90,28)
-	b.add_theme_font_size_override("font_size",11)
-	b.focus_mode = Control.FOCUS_NONE
+	Responsive.style_button(b)
+	b.add_theme_font_size_override("font_size",14)
+	b.clip_text = true
 	b.pressed.connect(cb)
 	add_child(b)
 	return b
+
+func _label(value: String,size_px: int) -> Label:
+	var l := Label.new()
+	l.text = value
+	l.add_theme_font_size_override("font_size",size_px)
+	l.add_theme_color_override("font_color",Responsive.TEXT)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.clip_text = true
+	add_child(l)
+	return l
+
+func _rect(c: Control,p: Vector2,s: Vector2) -> void:
+	c.position = p.round()
+	c.size = s.round()
+
+func apply_layout(view: Vector2,portrait: bool) -> void:
+	size = view
+	tall = portrait
+	drag = false # do not pour or grind using a stale coordinate after rotation
+	active = ""
+	last_speed = 0.0
+	heading.visible = tall
+	if tall:
+		art_rect = Responsive.portrait_art(view)
+		_rect(heading,Vector2(18,22),Vector2(view.x-112,32))
+		_rect(close_button,Vector2(view.x-87,18),Vector2(69,48))
+		var start := art_rect.end.y+34.0
+		var stat_h := clampf((view.y-250-start-8.0)/2.0,54.0,94.0)
+		stat_rect = Rect2(18,start,view.x-36,stat_h*2+8)
+		_rect(hint,Vector2(18,view.y-246),Vector2(view.x-36,50))
+		var bw := (view.x-44)/2.0
+		_rect(fill_button,Vector2(18,view.y-188),Vector2(bw,56))
+		_rect(heat_button,Vector2(26+bw,view.y-188),Vector2(bw,56))
+		_rect(finish_button,Vector2(18,view.y-126),Vector2(bw,56))
+		_rect(take_button,Vector2(26+bw,view.y-126),Vector2(bw,56))
+		_rect(info,Vector2(18,view.y-57),Vector2(view.x-36,30))
+	else:
+		var origin := Responsive.landscape_origin(view)
+		art_rect = Rect2(origin+Vector2(120,22),Vector2(400,250))
+		_rect(close_button,origin+Vector2(540,25),Vector2(78,44))
+		_rect(hint,origin+Vector2(32,275),Vector2(576,32))
+		_rect(info,origin+Vector2(24,5),Vector2(592,18))
+		_rect(fill_button,origin+Vector2(111,310),Vector2(90,46))
+		_rect(heat_button,origin+Vector2(201,310),Vector2(105,46))
+		_rect(finish_button,origin+Vector2(311,310),Vector2(105,46))
+		_rect(take_button,origin+Vector2(421,310),Vector2(90,46))
+	grinder_rect = Responsive.map_rect(GRINDER,PANEL,art_rect)
+	drip_rect = Responsive.map_rect(DRIP,PANEL,art_rect)
+	kettle_rect = Responsive.map_rect(KETTLE,PANEL,art_rect)
+	beans_rect = Responsive.map_rect(BEANS,PANEL,art_rect)
+	queue_redraw()
 
 func open() -> void:
 	active = ""
@@ -96,7 +149,8 @@ func _process(delta: float) -> void:
 			_say("Let the coffee bloom a moment.")
 		elif model.poured >= model.water:
 			_say("The kettle is empty. Finish the pour.")
-	info.text = "Beans %d scoops     Grind %d%%     Water %d ml     Heat %d%%     Poured %d ml" % [model.beans,int(model.grind*100),model.water,int(model.heat*100),int(model.poured)]
+	info.text = "Poured %d ml" % int(model.poured) if tall else "Beans %d scoops     Grind %d%%     Water %d ml     Heat %d%%     Poured %d ml" % [model.beans,int(model.grind*100),model.water,int(model.heat*100),int(model.poured)]
+	heat_button.text = "Heating..." if model.heating else "Heat water"
 	fill_button.disabled = model.heating or model.heat > 0 or model.water >= 400
 	heat_button.disabled = model.water == 0 or model.heating or model.heat >= 1
 	finish_button.disabled = model.poured < 50 or model.bloom > 0 or model.draining > 0 or model.finished
@@ -113,18 +167,18 @@ func _gui_input(event: InputEvent) -> void:
 			drag = false
 			return
 		var p: Vector2 = event.position
-		if BEANS.has_point(p):
+		if beans_rect.has_point(p):
 			_say("One scoop." if model.scoop() else "There are enough beans.")
-		elif GRINDER.has_point(p):
+		elif grinder_rect.has_point(p):
 			active = "grind"
 			drag = model.beans > 0 and model.grind < 1
-			angle = (p-GRINDER.get_center()).angle()
+			angle = (p-grinder_rect.get_center()).angle()
 			_say("Circle the handle slowly." if drag else "Add beans first, or the grind is ready.")
-		elif KETTLE.has_point(p):
+		elif kettle_rect.has_point(p):
 			active = "lift" if model.heat >= 1 and model.grounds and not model.finished else "kettle"
 			drag = active == "lift"
 			_say("Drag the kettle to the dripper." if drag else "Use +100 ml and Heat water.")
-		elif DRIP.has_point(p):
+		elif drip_rect.has_point(p):
 			if model.finished:
 				_take()
 			elif not model.grounds:
@@ -135,18 +189,18 @@ func _gui_input(event: InputEvent) -> void:
 			else:
 				active = "drip"
 				drag = model.heat >= 1 and model.bloom <= 0 and not model.finished and model.draining <= 0
-				angle = (p-DRIP.get_center()).angle()
+				angle = (p-drip_rect.get_center()).angle()
 				last_speed = 0
 				_say("Hold and circle to pour." if drag else "Wait a little.")
 	elif event is InputEventMouseMotion and drag:
 		accept_event()
 		if active == "lift":
-			if DRIP.has_point(event.position):
+			if drip_rect.has_point(event.position):
 				active = "drip"
-				angle = (event.position-DRIP.get_center()).angle()
+				angle = (event.position-drip_rect.get_center()).angle()
 				last_speed = 0
 			return
-		var center := GRINDER.get_center() if active == "grind" else DRIP.get_center()
+		var center := grinder_rect.get_center() if active == "grind" else drip_rect.get_center()
 		var next: float = (event.position-center).angle()
 		var change := absf(wrapf(next-angle,-PI,PI))
 		angle = next
@@ -156,24 +210,49 @@ func _gui_input(event: InputEvent) -> void:
 			if model.grind >= 1.0:
 				drag = false
 				_say("Ground coffee is ready.")
-		elif not DRIP.grow(16).has_point(event.position):
+		elif not drip_rect.grow(16).has_point(event.position):
 			drag = false
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO,size),Color(0.13,0.20,0.15,0.61))
-	draw_texture_rect(TABLE,PANEL,false)
+	draw_texture_rect(TABLE,art_rect,false)
 	if active == "grind":
-		draw_rect(GRINDER,Color("#f6e5bd"),false,1)
+		draw_rect(grinder_rect,Color("#f6e5bd"),false,1)
 	elif active == "drip":
-		draw_rect(DRIP,Color("#f6e5bd"),false,1)
+		draw_rect(drip_rect,Color("#f6e5bd"),false,1)
 	elif active == "kettle" or active == "lift":
-		draw_rect(KETTLE,Color("#f6e5bd"),false,1)
+		draw_rect(kettle_rect,Color("#f6e5bd"),false,1)
 	if model != null and model.bloom > 0:
-		draw_arc(DRIP.get_center(),18,0,TAU*(model.bloom/4.0),24,Color("#d9c89f"),2)
+		draw_arc(drip_rect.get_center(),18,0,TAU*(model.bloom/4.0),24,Color("#d9c89f"),2)
 
 	if model != null and (model.draining > 0.0 or model.finished):
 		var steam := Color("#eee2cb")
 		var phase := float(Time.get_ticks_msec()%1200)/1200.0
 		for i in 3:
-			var y := 134.0 - fposmod(phase*18.0+i*6.0,18.0)
-			draw_rect(Rect2(358+sin(phase*TAU+i)*3,y,2,5),Color(steam,0.65))
+			var y := drip_rect.position.y+drip_rect.size.y*0.25 - fposmod(phase*18.0+i*6.0,18.0)
+			draw_rect(Rect2(drip_rect.get_center().x+sin(phase*TAU+i)*3,y,2,5),Color(steam,0.65))
+	if tall and model != null:
+		_draw_stats()
+
+func _draw_stats() -> void:
+	var f := ThemeDB.fallback_font
+	var ww := (stat_rect.size.x-8.0)/2.0
+	var hh := (stat_rect.size.y-8.0)/2.0
+	var card_titles := ["Beans","Grind","Water","Heat"]
+	var values := ["%d scoops" % model.beans,"%d%%" % int(model.grind*100),"%d ml" % model.water,"%d%%" % int(model.heat*100)]
+	for i in 4:
+		var p := stat_rect.position+Vector2((i%2)*(ww+8),floori(i/2.0)*(hh+8))
+		var r := Rect2(p,Vector2(ww,hh))
+		draw_style_box(Responsive.panel(),r)
+		draw_string(f,p+Vector2(12,18),card_titles[i],HORIZONTAL_ALIGNMENT_LEFT,-1,13,Responsive.MUTED)
+		draw_string(f,p+Vector2(12,39),values[i],HORIZONTAL_ALIGNMENT_LEFT,-1,18,Responsive.TEXT)
+		if i == 1 or i == 3:
+			var value: float = model.grind if i == 1 else model.heat
+			var progress := Rect2(p+Vector2(12,hh-10),Vector2(ww-24,4))
+			draw_rect(progress,Color("#48584b"))
+			draw_rect(Rect2(progress.position,Vector2(progress.size.x*value,4)),Responsive.GOLD)
+	for i in 4:
+		var r: Rect2 = [beans_rect,grinder_rect,drip_rect,kettle_rect][i]
+		var label_name: String = ["Beans","Grind","Drip","Kettle"][i]
+		var label_w := f.get_string_size(label_name,HORIZONTAL_ALIGNMENT_LEFT,-1,12).x
+		draw_string(f,Vector2(r.get_center().x-label_w/2,art_rect.end.y+18),label_name,HORIZONTAL_ALIGNMENT_LEFT,-1,12,Responsive.MUTED)

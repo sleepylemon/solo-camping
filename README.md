@@ -27,6 +27,16 @@ See the [uncle camper preview](docs/uncle-camper-preview.png).
 | T | Switch morning/night palette |
 | Escape | Cancel selection / placement / queued walk |
 
+### Play on mobile or tablet
+
+The viewport fills the available browser canvas and adjusts to portrait or
+landscape automatically. Portrait zooms in for easier tapping. Tap the ground
+to walk or select equipment, then use the contextual lower buttons. The trunk
+has a touch-friendly item list alongside the picture, and the coffee view
+retains its drag/circle gestures with readable progress cards. Rotating
+preserves the game and coffee progress. Actual browser chrome/safe areas vary
+by device; real iOS/Android device verification remains recommended.
+
 ### Pine Lake layout
 
 The 30×30 map has a lakeshore on the left, spacious forest and a clearing
@@ -84,6 +94,7 @@ godot --headless --script res://tests/equipment_test.gd
 godot --headless --script res://tests/map_test.gd
 godot --headless --script res://tests/coffee_test.gd
 godot --headless --script res://tests/seating_test.gd
+godot --headless --script res://tests/responsive_test.gd
 ```
 
 ## Web export

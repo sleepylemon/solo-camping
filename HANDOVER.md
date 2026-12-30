@@ -3,7 +3,8 @@
 Read this before adding features. This is the current source of truth for the
 prototype in sleepylemon/solo-camping. Keep the game cozy, atmospheric and
 miniature (C+D). No survival pressure or enemies. Use Godot 4.8 standard,
-GDScript, Compatibility renderer, and a 640×360 logical viewport. Isometric
+GDScript, Compatibility renderer, and responsive logical viewports. Landscape
+base is 640×360; portrait base is 390×720, expanding to match the window. Isometric
 ground is 32×16 pixels. Web exports are single-threaded.
 
 ## Current playable milestone
@@ -28,8 +29,7 @@ The arrival map is now 900 cells (previously 400). The lake extends off-grid
 along the left shoreline; the campsite clearing is centered at (8,15).
 The short, three-tile-wide dirt access road occupies x=23..29, y=2..4,
 enters from the right edge, and ends at the parked SUV. No through-road.
-The camper starts at (23,5), beside the vehicle. Camera still follows the
-camper at the original logical scale; the concept overview was not a gameplay
+The camper starts at (23,5), beside the vehicle. Camera follows the camper at 1× landscape / 3× portrait zoom; the concept overview was not a gameplay
 camera view.
 
 The authored character grid in `pine_lake_layout.gd` matches the approved
@@ -45,7 +45,8 @@ collision requires re-running the map and gear tests.
 scenes/campsite/first_campsite.tscn     # active scene
 scripts/campsite/
   first_campsite.gd                    # scene orchestration, navigation, selection, animation timing
-  campsite_hud.gd                      # UI only, callback injection (no gameplay mutation)
+  campsite_hud.gd                      # adaptive touch/desktop HUD, presentation only
+  responsive_layout.gd                 # orientation, art mapping and shared UI style
   wood_system.gd                       # pure model: tier, piles, stump state, carry and processing
   wood_art.gd                          # atlas draw helpers for log/stump/axe/carry
   pine_lake_layout.gd                  # authored map and arrival/road/camp coordinates
@@ -68,8 +69,9 @@ tests/
   map_test.gd                          # layout dimensions, shoreline, road, navigation and atlas
   coffee_test.gd                       # freeform coffee and equipment regression
   seating_test.gd                      # chair/cup/stand/pack and collision
+  responsive_test.gd                   # phone/tablet/desktop resize, hotspot gestures and UI bounds
 docs/wood-design.md                    # gameplay decisions and exact controls
-.github/workflows/web.yml              # import, all six tests, export and optional Pages publish
+.github/workflows/web.yml              # import, all seven tests, export and optional Pages publish
 ```
 
 Keep rules and wood/equipment inventory mutations in `wood_system.gd` and
@@ -108,8 +110,9 @@ godot --headless --script res://tests/equipment_test.gd
 godot --headless --script res://tests/map_test.gd
 godot --headless --script res://tests/coffee_test.gd
 godot --headless --script res://tests/seating_test.gd
+godot --headless --script res://tests/responsive_test.gd
 ```
-All six headless tests passed on Godot 4.8 during the seating revision. Test coverage:
+All seven headless tests passed on Godot 4.8 during the responsive revision. Test coverage:
 projection, movement, tent/fire placement, light toggle, reachability,
 chop, stump/nav update, duplicate prevention, carry/drop, split, fuel, and camper atlas
 dimensions/direction/frame selection, SUV/gear ownership and placement, and map/road/shore connectivity.
@@ -168,3 +171,28 @@ publish_pages=true (or download the ordinary artifact).
   pose rather than a bespoke animated seated sprite sheet.
 - `seating_test.gd` covers no-chair rejection, occupancy/collision, cup sip,
   stand, moving away, and packing. Existing freeform coffee is unchanged.
+
+
+## Responsive portrait / landscape
+- Window stretch mode viewport, aspect expand. Use the window's current
+  dimensions, not a device/user-agent check. On resize, the root content scale
+  base switches to 390×720 portrait or 640×360 landscape. The visible logical
+  viewport expands proportionally to fill the canvas; camera zoom is uniform
+  3× portrait, 1× landscape. Authored map boundaries remain, so seeing outside
+  the map is distinct from letterboxing.
+- Scene owns resize orchestration; `responsive_layout.gd` computes shared art
+  geometry and styling. HUD places status/action controls near the lower edge,
+  light toggle at the top, and removes key legends from portrait buttons.
+  All existing actions remain available via touch, including tent/fire/drop.
+- Portrait trunk has direct art hotspots and larger accessible item buttons.
+  Coffee retains touch/circle/drag and shows separate progress cards. Each
+  close-up computes transformed hotspots from original art coordinates. Do
+  not hardcode new coordinates in gesture handling or stretch art nonuniformly.
+- Resizing cancels an in-progress gesture but keeps coffee and equipment state
+  and the open modal. No duplicate native touch handler: mouse emulation
+  remains on. Web export canvas resize policy remains adaptive (2).
+- Regression test resizes 320×568, 390×844, 430×932, 768×1024, 568×320,
+  844×390, 1024×768 and 1280×720. Checks aspect, control bounds, uniform zoom,
+  remapped hotspots, grinder motion, viewport-dispatched taps and model
+  preservation on rotation. Headless test is not a real iOS/Safari or Android
+  touch test; visually verify in browser/device before claiming production-ready.
