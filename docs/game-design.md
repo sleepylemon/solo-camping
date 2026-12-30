@@ -18,3 +18,11 @@ A slow-living game, not a survival challenge. No enemies, hunger timers or game 
 Expand the Pine & Shelter sprite pack with coherent sprite sheets, improve walk animation and touch UX,
 add natural sounds (original or licensed), make ambient lighting and weather more expressive,
 then design the inventory and daily activities. Test on desktop and iPad early.
+
+
+## Milestone 02: A Day in the Woods (prototype)
+Approved PNG terrain tiles replace procedural ground. Gather wood by chopping
+a selected tree, carry logs physically, place them on the ground, split them
+into medium and small firewood, and use firewood to keep campfire lit.
+See [wood-design.md](wood-design.md) for mechanics and [../HANDOVER.md](../HANDOVER.md)
+for current architecture and verification steps.

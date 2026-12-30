@@ -2,34 +2,47 @@
 
 A cozy, atmospheric isometric pixel-art game about spending quiet time in nature.
 
-## First Campsite — milestone 01
+## Milestone 02 — A Day in the Woods
 
-Explore Pine Lake, choose a campsite, pitch your tent and light a fire. No timer,
-survival pressure, enemies or game over. Original pine and tent PNG sprites; other visuals are still procedural.
+Explore Pine Lake, pitch your tent, gather wood, carry it back to camp,
+split it into firewood and feed the fire. No hunger timers, enemies or game over.
+The terrain, pine trees, tent and wood use original pixel-art PNG atlases/sprites.
 
 ### Run locally
 
 1. Install Godot 4.8 (standard, not .NET).
 2. Clone this repository and import `project.godot` in Godot.
-3. Press F6 on `scenes/campsite/first_campsite.tscn` or F5 to play.
+3. Press F5 to play.
 
 | Control | Action |
 |---|---|
 | WASD / arrows | Move |
-| Mouse click / tap | Walk to a tile |
-| E / Tent button | Select tent placement, then click nearby ground; pack after placement |
-| F / Fire button | Place fire on nearby ground, then toggle light/douse |
-| T / Morning or Night button | Switch time palette |
-| Escape | Cancel placement |
+| Mouse click / tap | Walk or select a tree, pile of wood or fire and approach |
+| R / Action | Chop a selected nearby tree, pick up selected wood, or feed fire |
+| Q / Split | Split one selected large or medium log on the ground (empty hands) |
+| G / Drop | Put carried wood on the current tile |
+| E / Tent | Choose nearby tile to place tent, or pack |
+| F / Fire | Place a campfire, then toggle light/douse |
+| T | Switch morning/night palette |
+| Escape | Cancel selection / placement / queued walk |
 
-The initial Copilot-authored survival prototype remains in `main.tscn` and
-`scripts/` for reference; the new main scene is `scenes/campsite/first_campsite.tscn`.
+Click a tree and wait until the camper arrives, press R to chop, then R to pick
+up the log. Walk back to camp and G to drop it. Press Q three times to turn
+one large log into four small firewood pieces, then R to pick them up.
+Select your campfire and press R to add one small piece (30 seconds of fuel).
+A new fire starts with 30 seconds of fuel. The fire can go out without penalties.
+
+The first Copilot survival prototype remains in `main.tscn` and the top-level
+legacy scripts. The active scene is `scenes/campsite/first_campsite.tscn`.
+
+For architecture, decisions, test paths and next steps, start at [HANDOVER.md](HANDOVER.md).
 
 ## Test
 
 ```sh
 godot --headless --editor --import --quit
 godot --headless --script res://tests/smoke_test.gd
+godot --headless --script res://tests/wood_test.gd
 ```
 
 ## Web export
@@ -52,5 +65,4 @@ publish_pages checked. No repository visibility is changed by this project.
 
 ## Design
 
-See [game-design.md](docs/game-design.md) and the [asset catalogue](assets/README.md). For now, art, controls, and lighting
-are proof-of-concept. There is no persistent save, weather, sound, or inventory yet.
+See [game-design.md](docs/game-design.md) and the [asset catalogue](assets/README.md). Art, controls and lighting are proof-of-concept. Carried wood and piles persist for the current session only. No disk save, weather or sound yet.

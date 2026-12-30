@@ -21,22 +21,6 @@ static func poly(canvas: Node2D, at: Vector2, points: Array, c: Color) -> void:
 static func rect(c: Node2D, at: Vector2, x: int, y: int, w: int, h: int, color: String) -> void:
 	c.draw_rect(Rect2(at + Vector2(x, y), Vector2(w, h)), Color(color))
 
-static func ground(c: Node2D, p: Vector2, variant: int, water: bool, night: bool, dirt: bool) -> void:
-	var grass := ["#344d43", "#3b5547", "#40594b", "#354e44"] if night else ["#789365", "#819c6d", "#8ca474", "#759060"]
-	var earth := ["#626050", "#686453", "#706b59", "#625d4d"] if night else ["#aa9576", "#b5a282", "#b09e7e", "#a58d70"]
-	var blue := ["#304958", "#334e5e", "#37505d", "#344b58"] if night else ["#608c91", "#67949a", "#729da0", "#648f94"]
-	var colors := blue if water else (earth if dirt else grass)
-	poly(c, p, [Vector2(-16,0),Vector2(0,-8),Vector2(16,0),Vector2(0,8)], Color(colors[variant]))
-	if not water:
-		var speck := "#546c55" if night else "#a0ae7c"
-		if dirt:
-			speck = "#84765d" if night else "#d1bc97"
-		rect(c,p,-6+variant,1,2,1,speck)
-		rect(c,p,5,-2+variant,1,1,speck)
-		if not dirt and variant == 2:
-			rect(c,p,7,2,1,2,speck)
-			rect(c,p,6,1,1,1,speck)
-
 static func outline_tile(c: Node2D, p: Vector2) -> void:
 	c.draw_polyline(PackedVector2Array([p+Vector2(-15,0),p+Vector2(0,-7),p+Vector2(15,0),p+Vector2(0,7),p+Vector2(-15,0)]),Color("#edc68a"),1.0)
 

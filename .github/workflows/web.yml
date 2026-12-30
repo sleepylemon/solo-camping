@@ -38,7 +38,9 @@ jobs:
       - name: Import project
         run: godot --headless --editor --import --quit
       - name: Run smoke tests
-        run: godot --headless --script res://tests/smoke_test.gd
+        run: |
+          godot --headless --script res://tests/smoke_test.gd
+          godot --headless --script res://tests/wood_test.gd
       - name: Export Web
         run: |
           mkdir -p build/web
