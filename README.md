@@ -6,7 +6,8 @@ A cozy, atmospheric isometric pixel-art game about spending quiet time in nature
 
 Explore Pine Lake, pitch your tent, gather wood, carry it back to camp,
 split it into firewood and feed the fire. No hunger timers, enemies or game over.
-The terrain, pine trees, tent and wood use original pixel-art PNG atlases/sprites.
+The terrain, pine trees, tent, wood and cute uncle camper use original pixel-art PNG atlases/sprites.
+See the [uncle camper preview](docs/uncle-camper-preview.png).
 
 ### Run locally
 

@@ -57,17 +57,3 @@ static func fire(c: Node2D, p: Vector2, lit: bool, time: float) -> void:
 			var t := fposmod(time*10.0 + i*7.0,22.0)
 			rect(c,p,int(sin(t*0.25+i)*5.0),-10-int(t),1,1,"#edbc74")
 
-static func camper(c: Node2D, p: Vector2, side: int, moving: bool, time: float) -> void:
-	var bob := int(time*9.0)%2 if moving else 0
-	poly(c,p,[Vector2(-7,1),Vector2(0,-3),Vector2(7,1),Vector2(0,5)],Color("#192927aa"))
-	rect(c,p,-5,-3-bob,4,5,"#383c3b")
-	rect(c,p,1,-3+bob,4,5,"#383c3b")
-	rect(c,p,-6,-13-bob,12,11,"#627d69")
-	rect(c,p,-7*side if side == 1 else 3,-12-bob,5,8,"#ac7850")
-	rect(c,p,-5,-24-bob,10,12,"#c99369")
-	rect(c,p,-4,-23-bob,8,9,"#efc6a0")
-	rect(c,p,-6,-25-bob,12,4,"#494b3e")
-	rect(c,p,-7,-22-bob,14,2,"#777c5c")
-	rect(c,p,2*side,-19-bob,1,2,"#383d3a")
-	rect(c,p,side*5,-10-bob,2,5,"#d4ab80")
-	rect(c,p,-4,-15-bob,8,2,"#e4b96c")

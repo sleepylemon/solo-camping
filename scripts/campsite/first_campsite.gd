@@ -2,6 +2,7 @@ extends Node2D
 ## Small, deterministic isometric playground. All procedural artwork is original.
 
 const Art = preload("res://scripts/campsite/pixel_art.gd")
+const CamperArt = preload("res://scripts/campsite/camper_art.gd")
 const TerrainArt = preload("res://scripts/campsite/terrain_art.gd")
 const WoodArt = preload("res://scripts/campsite/wood_art.gd")
 const WoodSystem = preload("res://scripts/campsite/wood_system.gd")
@@ -33,6 +34,7 @@ var fire_cell := NONE
 var fire_lit := false
 var placement := ""
 var facing := 1
+var camper_direction := CamperArt.DEFAULT_DIRECTION
 var clock := 0.0
 var night := true
 var camera: Camera2D
@@ -161,8 +163,16 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 func _take_step(target: Vector2i) -> void:
-	facing = 1 if iso(Vector2(target - cell)).x >= 0 else -1
+	_face_toward(target)
 	next_cell = target
+
+func _face_toward(target: Vector2i) -> void:
+	var delta := iso(Vector2(target - cell))
+	if delta.length_squared() < 0.001:
+		return
+	camper_direction = CamperArt.direction_index(delta)
+	if absf(delta.x) > 0.01:
+		facing = 1 if delta.x > 0.0 else -1
 
 func _walkable(p: Vector2i) -> bool:
 	return in_bounds(p) and not navigation.is_point_solid(p) and p != tent_cell and p != fire_cell
@@ -250,6 +260,7 @@ func _interact() -> void:
 		message = "Walk next to the selected object first."
 		return
 	steps.clear()
+	_face_toward(selected)
 	if trees.has(selected):
 		if wood.carried_count > 0:
 			message = "Put down your wood before chopping."
@@ -382,7 +393,7 @@ func _draw() -> void:
 			"tent": Art.tent(self, pos, night)
 			"fire": Art.fire(self, pos, fire_lit, clock)
 			"camper":
-				Art.camper(self,pos,facing,player_grid.distance_to(Vector2(next_cell))>0.01,clock)
+				CamperArt.draw_camper(self,pos,camper_direction,player_grid.distance_to(Vector2(next_cell))>0.01,clock,night)
 				WoodArt.carry(self,pos,wood.carried_tier,wood.carried_count,night,facing)
 				if chopping > 0.0:
 					WoodArt.sprite(self,pos+Vector2(facing*9,-12-int(sin(clock*16)*6)),4,night)

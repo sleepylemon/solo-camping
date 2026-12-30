@@ -14,6 +14,6 @@ static func pile(c: Node2D,p: Vector2, items: Array, night: bool) -> void:
 static func carry(c: Node2D,p: Vector2,tier: int,amount: int,night: bool,facing: int) -> void:
 	if amount <= 0:
 		return
-	var offset := Vector2(facing*4,-14 if tier == 3 else -8)
+	var offset := Vector2(facing*4,-21 if tier == 3 else (-12 if tier == 2 else -8))
 	for i in mini(amount,3):
 		sprite(c,p+offset+Vector2(0,-i*3),4-tier,night)

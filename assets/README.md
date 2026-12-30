@@ -9,10 +9,13 @@ Use nearest-neighbor filtering, no smoothing or fractional scaling.
 | Tent | sprites/camping/tent_*.png | 44×44 px | (22,35) | day/night |
 | Terrain | tiles/terrain_{day,night}.png | 512×144 px atlas | (16,8) per tile | 4 variants, land/water edge masks, dirt |
 | Wood | sprites/wood/wood_{day,night}.png | 200×32 px atlas | (20,23) per frame | stump, large, medium, small, axe |
+| Camper | sprites/camper/uncle_{day,night}.png | 160×320 px atlas | (16,35) per 32×40 frame | 8 directions, idle + 4 walk frames |
 
 Tiles remain 32×16 logical pixels (64×32 at 2×). Each sprite's anchor is
 its ground position, so the existing Y/depth sorting continues to work.
-The camper, fire and animated water ripples are still drawn in GDScript. Artwork can be edited in Aseprite or regenerated
-with `python tools/generate_forest_pack.py`, `python tools/generate_terrain.py`, and `python tools/generate_wood.py` (requires Pillow).
+The fire and animated water ripples are still drawn in GDScript. Artwork can be edited in Aseprite or regenerated
+with `python tools/generate_forest_pack.py`, `python tools/generate_terrain.py`, `python tools/generate_wood.py`, and `python tools/generate_camper.py` (requires Pillow).
 
 [See the day and night palette preview](../docs/forest-pack-preview.png).
+
+[Uncle Camper day/night sprite preview](../docs/uncle-camper-preview.png).

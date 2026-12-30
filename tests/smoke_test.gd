@@ -1,4 +1,5 @@
 extends SceneTree
+const CamperArt = preload("res://scripts/campsite/camper_art.gd")
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -8,6 +9,17 @@ func _run() -> void:
 	root.add_child(scene)
 	await process_frame
 	var errors: Array[String] = []
+	if CamperArt.DAY.get_size() != Vector2(160,320) or CamperArt.NIGHT.get_size() != Vector2(160,320):
+		errors.append("Camper atlas dimensions are invalid.")
+	for i in 8:
+		var direction := Vector2.from_angle(i * PI / 4.0)
+		if CamperArt.direction_index(direction) != i:
+			errors.append("Camper facing direction is incorrect.")
+	if CamperArt.animation_frame(false,10.0) != 0:
+		errors.append("Camper idle frame is incorrect.")
+	for i in 4:
+		if CamperArt.animation_frame(true,(float(i)+0.1)/9.0) != i+1:
+			errors.append("Camper walk frame is incorrect.")
 	for y in 20:
 		for x in 20:
 			var p := Vector2i(x, y)

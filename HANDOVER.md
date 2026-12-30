@@ -10,7 +10,9 @@ ground is 32×16 pixels. Web exports are single-threaded.
 Milestone 02 — A Day in the Woods. Pine Lake now uses approved grass, dirt,
 water and shoreline pixel textures (day/night). Player can select a tree,
 approach, chop it, pick up and carry wood, split on the ground, and fuel the
-campfire. Existing tent placement and morning/night toggle remain.
+campfire. Existing tent placement and morning/night toggle remain. The camper is now
+an original cute middle-aged uncle sprite (ochre beanie, gray moustache, moss jacket,
+brown backpack), with an eight-direction idle/walk atlas and day/night palettes.
 
 ## Architecture
 ```text
@@ -21,10 +23,11 @@ scripts/campsite/
   wood_system.gd                       # pure model: tier, piles, stump state, carry and processing
   wood_art.gd                          # atlas draw helpers for log/stump/axe/carry
   terrain_art.gd                       # edge-mask and terrain atlas drawing
-  pixel_art.gd                         # existing pine/tent textures, camper/fire/effects
+  camper_art.gd                        # character atlas, 8-direction mapping and idle/walk playback
+  pixel_art.gd                         # pine/tent textures, fire/effects
 assets/
   tiles/                               # terrain day/night atlases
-  sprites/forest/, camping/, wood/     # PNG sprites and atlases
+  sprites/forest/, camping/, wood/, camper/ # PNG sprites and atlases
 tools/                                 # deterministic authoring scripts, Pillow only
 tests/
   smoke_test.gd                        # existing camp and movement regression
@@ -63,7 +66,8 @@ godot --headless --script res://tests/wood_test.gd
 ```
 Both headless tests passed during milestone implementation. Test coverage:
 projection, movement, tent/fire placement, light toggle, reachability,
-chop, stump/nav update, duplicate prevention, carry/drop, split and fuel.
+chop, stump/nav update, duplicate prevention, carry/drop, split, fuel, and camper atlas
+dimensions/direction/frame selection.
 Headless tests cannot verify appearance or browser/touch usability. Manually
 play in Godot and test web/iPad. CI uses matching export templates.
 To publish Web, Pages must be enabled; manually run Web build with
@@ -74,7 +78,8 @@ publish_pages=true (or download the ordinary artifact).
   physics simulation or tree regrowth yet. A stump/log pile persists only for
   this session.
 - Wood is rendered as simple pixel sprites. Chop/fall is a short scripted
-  animation; carry is a sprite overlay, not a dedicated character sprite sheet.
+  animation. The uncle has a dedicated idle/walk sprite sheet, but carry and
+  axe poses are still overlays; bespoke carrying/chopping frames are future work.
 - Tree canopy hit region is approximate, no full pixel hit-test.
 - Need refine shoreline corners, add rocks/flowers/bushes as decorative assets,
   more natural dirt transitions, and richer visual feedback.
