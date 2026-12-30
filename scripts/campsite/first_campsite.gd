@@ -1,6 +1,8 @@
 extends Node2D
 ## Small, deterministic isometric playground. All procedural artwork is original.
 
+const DragMove = preload("res://scripts/campsite/drag_move.gd")
+var drag := DragMove.new()
 const Responsive = preload("res://scripts/campsite/responsive_layout.gd")
 const Art = preload("res://scripts/campsite/pixel_art.gd")
 const CamperArt = preload("res://scripts/campsite/camper_art.gd")
@@ -71,6 +73,7 @@ func _ready() -> void:
 	camera.make_current()
 	_build_hud()
 	get_window().size_changed.connect(_queue_responsive_layout)
+	get_window().focus_exited.connect(_cancel_drag)
 	_apply_responsive_layout()
 
 func _queue_responsive_layout() -> void:
@@ -86,6 +89,7 @@ func _apply_responsive_layout() -> void:
 	# A tall display gets the approved close view. Both axes share one scale.
 	camera.zoom = Vector2.ONE * (3.0 if portrait_mode else 1.0)
 	if view != applied_view or hud.tall != portrait_mode:
+		_cancel_drag()
 		applied_view = view
 		hud.apply_layout(view,portrait_mode)
 		coffee_view.apply_layout(view,portrait_mode)
@@ -134,6 +138,7 @@ func _build_hud() -> void:
 		"interact": _interact, "split": _split_selected, "drop": _drop_wood,
 		"take": _take_gear, "return_gear": _return_gear, "close_trunk": _close_trunk,
 	})
+	hud.drag_indicator.model = drag
 	coffee_view = CoffeeView.new()
 	hud.add_child(coffee_view)
 	coffee_view.build(coffee,_close_coffee,_take_cup)
@@ -241,6 +246,7 @@ func _process(delta: float) -> void:
 	sip_time = maxf(0.0,sip_time-delta)
 	coffee.tick(delta)
 	if (is_instance_valid(coffee_view) and coffee_view.visible) or trunk_open:
+		_cancel_drag()
 		_update_hud()
 		queue_redraw()
 		return
@@ -250,6 +256,7 @@ func _process(delta: float) -> void:
 			fire_lit = false
 			message = "The fire has gone out. Bring some small firewood."
 	if chopping > 0.0:
+		_cancel_drag()
 		chopping = maxf(0.0,chopping-delta)
 		if chopping <= 0.0:
 			_finish_chop()
@@ -257,8 +264,7 @@ func _process(delta: float) -> void:
 		queue_redraw()
 		return
 	if seated:
-		var moving := Input.is_action_pressed("move_right") or Input.is_action_pressed("ui_right") or Input.is_action_pressed("move_left") or Input.is_action_pressed("ui_left") or Input.is_action_pressed("move_down") or Input.is_action_pressed("ui_down") or Input.is_action_pressed("move_up") or Input.is_action_pressed("ui_up")
-		if moving:
+		if _movement_direction() != Vector2.ZERO:
 			_stand()
 		else:
 			camera.position = (iso(Vector2(gear.position_of("chair"))) + Vector2(0,-12)).round()
@@ -270,9 +276,7 @@ func _process(delta: float) -> void:
 	else:
 		cell = next_cell
 		player_grid = Vector2(cell)
-		var direction := Vector2.ZERO
-		direction.x = float(Input.is_action_pressed("move_right") or Input.is_action_pressed("ui_right")) - float(Input.is_action_pressed("move_left") or Input.is_action_pressed("ui_left"))
-		direction.y = float(Input.is_action_pressed("move_down") or Input.is_action_pressed("ui_down")) - float(Input.is_action_pressed("move_up") or Input.is_action_pressed("ui_up"))
+		var direction := _movement_direction()
 		if direction != Vector2.ZERO:
 			steps.clear()
 			selected = NONE
@@ -308,6 +312,48 @@ func _process(delta: float) -> void:
 	_update_hud()
 	queue_redraw()
 
+func _movement_direction() -> Vector2:
+	if drag.active and drag.dragging:
+		return drag.direction()
+	return Vector2(
+		float(Input.is_action_pressed("move_right") or Input.is_action_pressed("ui_right")) - float(Input.is_action_pressed("move_left") or Input.is_action_pressed("ui_left")),
+		float(Input.is_action_pressed("move_down") or Input.is_action_pressed("ui_down")) - float(Input.is_action_pressed("move_up") or Input.is_action_pressed("ui_up"))
+	)
+
+func _cancel_drag() -> void:
+	if drag.active:
+		drag.cancel()
+		if is_instance_valid(hud):
+			hud.drag_indicator.queue_redraw()
+
+func _move_drag(screen: Vector2) -> void:
+	var was_dragging := drag.dragging
+	drag.move(screen)
+	if drag.dragging and not was_dragging:
+		steps.clear()
+		selected = NONE
+	hud.drag_indicator.queue_redraw()
+
+func _input(event: InputEvent) -> void:
+	# One pointer stream: Godot emulates mouse events for touch. Once the
+	# world owns a press, consume motion/release even over a HUD button.
+	if not drag.active:
+		return
+	if event is InputEventScreenTouch and event.canceled:
+		_cancel_drag()
+		return
+	if event is InputEventMouseMotion:
+		_move_drag(event.position)
+		get_viewport().set_input_as_handled()
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
+		_move_drag(event.position)
+		var tap := not drag.dragging
+		var point := drag.world_origin
+		_cancel_drag()
+		if tap and not trunk_open and not coffee_view.visible:
+			_select_world(point)
+		get_viewport().set_input_as_handled()
+
 func _take_step(target: Vector2i) -> void:
 	_face_toward(target)
 	next_cell = target
@@ -328,8 +374,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event is InputEventKey and event.pressed and event.physical_keycode == KEY_ESCAPE:
 			_close_coffee()
 		return
-	if trunk_open and event is InputEventKey and event.pressed:
-		if event.physical_keycode == KEY_ESCAPE:
+	if trunk_open:
+		if event is InputEventKey and event.pressed and event.physical_keycode == KEY_ESCAPE:
 			_close_trunk()
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
@@ -347,6 +393,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_G:
 				_drop_wood()
 			KEY_ESCAPE:
+				_cancel_drag()
 				if seated:
 					_stand()
 				trunk_open = false
@@ -354,8 +401,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				selected = NONE
 				steps.clear()
 				message = "Take your time."
-	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		_select_world(get_global_mouse_position())
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and chopping <= 0.0:
+		drag.begin(event.position,get_global_transform_with_canvas().affine_inverse()*event.position)
+		get_viewport().set_input_as_handled()
 
 func _select_world(world_point: Vector2) -> void:
 	var target := unproject(world_point)

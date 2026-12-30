@@ -18,7 +18,8 @@ See the [uncle camper preview](docs/uncle-camper-preview.png).
 | Control | Action |
 |---|---|
 | WASD / arrows | Move |
-| Mouse click / tap | Walk or select a tree, pile of wood or fire and approach |
+| Mouse click / tap | Walk or select an object and approach |
+| Hold and drag on the map | Walk in the drag direction; release to stop |
 | R / Action | Trunk, gear, wood/fire, coffee, sit/sip/stand |
 | Q / Split | Split a log, or pack a doused fire kit, coffee box or empty chair |
 | G / Drop | Put carried wood on the current tile |
@@ -30,8 +31,10 @@ See the [uncle camper preview](docs/uncle-camper-preview.png).
 ### Play on mobile or tablet
 
 The viewport fills the available browser canvas and adjusts to portrait or
-landscape automatically. Portrait zooms in for easier tapping. Tap the ground
-to walk or select equipment, then use the contextual lower buttons. The trunk
+landscape automatically. Portrait zooms in for easier tapping. Press and drag
+anywhere on the playable map to walk with a floating joystick (eight directions).
+Return to the center or release to stop after the current step. A short tap
+still walks to a tile or selects equipment; use the contextual lower buttons. The trunk
 has a touch-friendly item list alongside the picture, and the coffee view
 retains its drag/circle gestures with readable progress cards. Rotating
 preserves the game and coffee progress. Actual browser chrome/safe areas vary
@@ -95,6 +98,7 @@ godot --headless --script res://tests/map_test.gd
 godot --headless --script res://tests/coffee_test.gd
 godot --headless --script res://tests/seating_test.gd
 godot --headless --script res://tests/responsive_test.gd
+godot --headless --script res://tests/drag_test.gd
 ```
 
 ## Web export

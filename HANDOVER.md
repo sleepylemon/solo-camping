@@ -47,6 +47,8 @@ scripts/campsite/
   first_campsite.gd                    # scene orchestration, navigation, selection, animation timing
   campsite_hud.gd                      # adaptive touch/desktop HUD, presentation only
   responsive_layout.gd                 # orientation, art mapping and shared UI style
+  drag_move.gd                         # floating joystick gesture state and direction
+  drag_indicator.gd                    # input-transparent joystick feedback
   wood_system.gd                       # pure model: tier, piles, stump state, carry and processing
   wood_art.gd                          # atlas draw helpers for log/stump/axe/carry
   pine_lake_layout.gd                  # authored map and arrival/road/camp coordinates
@@ -70,8 +72,9 @@ tests/
   coffee_test.gd                       # freeform coffee and equipment regression
   seating_test.gd                      # chair/cup/stand/pack and collision
   responsive_test.gd                   # phone/tablet/desktop resize, hotspot gestures and UI bounds
+  drag_test.gd                         # joystick movement, tap, collision and UI routing
 docs/wood-design.md                    # gameplay decisions and exact controls
-.github/workflows/web.yml              # import, all seven tests, export and optional Pages publish
+.github/workflows/web.yml              # import, all eight tests, export and optional Pages publish
 ```
 
 Keep rules and wood/equipment inventory mutations in `wood_system.gd` and
@@ -111,8 +114,9 @@ godot --headless --script res://tests/map_test.gd
 godot --headless --script res://tests/coffee_test.gd
 godot --headless --script res://tests/seating_test.gd
 godot --headless --script res://tests/responsive_test.gd
+godot --headless --script res://tests/drag_test.gd
 ```
-All seven headless tests passed on Godot 4.8 during the responsive revision. Test coverage:
+All eight headless tests passed on Godot 4.8 during the floating-joystick revision. Test coverage:
 projection, movement, tent/fire placement, light toggle, reachability,
 chop, stump/nav update, duplicate prevention, carry/drop, split, fuel, and camper atlas
 dimensions/direction/frame selection, SUV/gear ownership and placement, and map/road/shore connectivity.
@@ -196,3 +200,24 @@ publish_pages=true (or download the ordinary artifact).
   remapped hotspots, grinder motion, viewport-dispatched taps and model
   preservation on rotation. Headless test is not a real iOS/Safari or Android
   touch test; visually verify in browser/device before claiming production-ready.
+
+
+## Floating drag-to-walk controls
+- `drag_move.gd` owns the screen-space gesture state, 14 logical pixel dead
+  zone, eight screen-relative directions and 52 px visual radius.
+  `drag_indicator.gd` is display-only and mouse-transparent, behind HUD panels.
+- A world press begins in `_unhandled_input` so UI owns its own presses.
+  Active gestures consume motion/release before GUI dispatch. Short taps select
+  using the world coordinate captured at press time; crossing the dead zone
+  clears the queued path/selection and remains a drag until release, even when
+  returning to the center. Placement mode remains available after walking.
+- Drag and WASD share the existing grid mover, collision/corner rules and
+  equipment/wood carry speeds. Returning to center or releasing finishes the
+  current grid step, without queuing another. Movement also stands from a chair.
+- Single emulated touch/mouse pointer; no independent second-finger joystick.
+  Focus loss, canceled touch, resize, Escape, chopping and modal entry cancel
+  the gesture. A normal tap on HUD, trunk or coffee still belongs to that UI.
+- `tests/drag_test.gd` checks quantization, threshold, knob radius, real viewport
+  mouse event routing, continuous direction changes, stop/collision behavior,
+  tap selection, HUD/modal ownership, focus cancellation and rotation. Run
+  alongside existing tests. Real phone browser touch and feel still need manual QA.

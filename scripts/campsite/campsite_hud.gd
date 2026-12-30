@@ -2,6 +2,8 @@ extends CanvasLayer
 ## UI-only. Scene provides callbacks and view state. Coordinates are logical pixels.
 const Responsive = preload("res://scripts/campsite/responsive_layout.gd")
 const Trunk = preload("res://scripts/campsite/trunk_view.gd")
+const DragIndicator = preload("res://scripts/campsite/drag_indicator.gd")
+var drag_indicator: Control
 var status: Label
 var inventory: Label
 var tent_button: Button
@@ -17,6 +19,8 @@ var hint: Label
 var tall := false
 
 func build(actions: Dictionary) -> void:
+	drag_indicator = DragIndicator.new()
+	add_child(drag_indicator)
 	top = Panel.new()
 	top.add_theme_stylebox_override("panel",Responsive.panel())
 	add_child(top)
@@ -65,6 +69,7 @@ func _rect(c: Control,p: Vector2,s: Vector2) -> void:
 
 func apply_layout(view: Vector2,portrait: bool) -> void:
 	tall = portrait
+	_rect(drag_indicator,Vector2.ZERO,view)
 	var w := view.x-24.0
 	if tall:
 		_rect(top,Vector2(12,12),Vector2(w,70))
@@ -84,7 +89,7 @@ func apply_layout(view: Vector2,portrait: bool) -> void:
 		_rect(tent_button,Vector2(12,120),Vector2((inner-6)/2,56))
 		_rect(fire_button,Vector2(18+(inner-6)/2,120),Vector2((inner-6)/2,56))
 		_rect(hint,Vector2(12,180),Vector2(inner,15))
-		hint.text = "Tap ground to walk • Tap objects to interact"
+		hint.text = "Drag to walk • Tap objects to interact"
 		for b in [tent_button,fire_button,light_button,action_button,split_button,drop_button]:
 			b.add_theme_font_size_override("font_size",14)
 	else:
@@ -103,7 +108,7 @@ func apply_layout(view: Vector2,portrait: bool) -> void:
 			row[i].add_theme_font_size_override("font_size",11)
 		light_button.add_theme_font_size_override("font_size",11)
 		_rect(hint,Vector2(8,79),Vector2(w-16,16))
-		hint.text = "WASD / tap to walk • select SUV, tree or gear • R to interact"
+		hint.text = "WASD / drag to walk • tap objects • R to interact"
 	trunk_panel.apply_layout(view,portrait)
 
 func touch_label(value: String) -> String:
