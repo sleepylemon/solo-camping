@@ -13,6 +13,8 @@ const HUD = preload("res://scripts/campsite/campsite_hud.gd")
 const GearSystem = preload("res://scripts/campsite/equipment_system.gd")
 const CoffeeSystem = preload("res://scripts/campsite/coffee_system.gd")
 const CoffeeView = preload("res://scripts/campsite/coffee_view.gd")
+const CampfireAudio = preload("res://scripts/campsite/campfire_audio.gd")
+var campfire_audio: Node
 var coffee = CoffeeSystem.new()
 var coffee_view: Control
 var cup_held := false
@@ -67,6 +69,8 @@ var message := "Just arrived! Tap your SUV, walk to the trunk and unpack gear."
 
 func _ready() -> void:
 	_generate_map()
+	campfire_audio = CampfireAudio.new()
+	add_child(campfire_audio)
 	camera = Camera2D.new()
 	camera.position = iso(player_grid) + Vector2(0, -12)
 	add_child(camera)
@@ -244,6 +248,10 @@ func _process(delta: float) -> void:
 	clock += delta
 	sip_time = maxf(0.0,sip_time-delta)
 	coffee.tick(delta)
+	var fire_distance := player_grid.distance_to(Vector2(fire_cell))
+	if seated:
+		fire_distance = Vector2(gear.position_of("chair")).distance_to(Vector2(fire_cell))
+	campfire_audio.update_fire(fire_lit and fire_cell != NONE, fire_distance, delta)
 	if (is_instance_valid(coffee_view) and coffee_view.visible) or trunk_open:
 		_cancel_drag()
 		_update_hud()

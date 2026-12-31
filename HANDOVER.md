@@ -318,3 +318,13 @@ Pages must be enabled. Web build now publishes tested pushes to main automatical
 - Tests `pour_test.gd`, `pour_input_test.gd`, `pour_audio_test.gd` plus
   responsive geometry regression. Browser/actual-mobile rendering, sound
   feel and touch ergonomics still require visual/manual QA.
+
+## Campfire ambience
+- `campfire_audio.gd` owns the loop only; `first_campsite.gd` supplies existing fire
+  state and camper distance every frame, including during coffee/trunk overlays.
+- Starts when a placed fire burns, fades to silence after dousing/burnout or
+  at 10 grid tiles; full gain within 1.5 tiles. Seated distance uses chair tile.
+  No change to the existing fuel timer or campfire gameplay. Original Sound
+  Foley edited to 12.4s loop, mono PCM16 at 24 kHz, softly limited for rare pops.
+- `campfire_audio_test.gd` covers loading/looping, silence at spawn, range,
+  fade and extinguish. Actual listening on web/mobile remains manual QA.

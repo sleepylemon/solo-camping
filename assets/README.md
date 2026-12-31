@@ -40,3 +40,8 @@ with `python tools/generate_forest_pack.py`, `python tools/generate_terrain.py`,
 - `audio/coffee/pour_stream.wav`, `pour_drain.wav`, `pour_complete.wav`:
   original Sound-generated water Foley, edited to 24 kHz mono PCM16 with
   loop crossfades for stream and drawdown.
+
+## Campfire ambience
+- `audio/campfire/crackle.wav`: original Sound-generated nonmusical campfire
+  Foley, 12.4-second crossfaded loop, mono PCM16 24 kHz. Range and fade are
+  controlled by `scripts/campsite/campfire_audio.gd`.
