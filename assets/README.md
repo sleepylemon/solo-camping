@@ -32,3 +32,11 @@ with `python tools/generate_forest_pack.py`, `python tools/generate_terrain.py`,
 - `audio/coffee/grinder_loop.wav` (1.74s) and `grinder_complete.wav` (0.50s):
   original Sound-generated nonmusical Foley, edited as mono PCM16 24 kHz.
   Loop pitch/volume are driven by accepted gestures in grinder_audio.gd.
+
+## Pour-over mini game
+- `sprites/coffee/pour/`: original dripper, grounds grain and kettle sprites
+  authored by `tools/generate_pour.py`. Wetness, bloom bubbles and directed
+  water stream drawn in `pour_art.gd`, not baked into art.
+- `audio/coffee/pour_stream.wav`, `pour_drain.wav`, `pour_complete.wav`:
+  original Sound-generated water Foley, edited to 24 kHz mono PCM16 with
+  loop crossfades for stream and drawdown.

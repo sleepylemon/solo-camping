@@ -65,14 +65,17 @@ top-down mini game; hold the visible knob and rotate the handle in either direct
 beans gradually disappear over three full turns; return to the tabletop when
 ready. Closing or rotating the view preserves progress. Grinding Foley plays
 only with accepted motion; faster turns raise the speed and volume gently.
-Tap the dripper to prepare, rinse and load the filter when ready. Drag the hot
-kettle to the dripper or circle directly over the dripper to pour. The first
-30 ml pauses for a four-second bloom. Finish the pour, wait for draining, then
-tap the cup to carry it. R on empty ground sips. Close the view and Q on the
+Tap the dripper to prepare, rinse and load the filter when ready. Tap again
+to open the top-down Pour-over mini game. Hold on the coffee bed and drag in
+circles: the gooseneck spout follows the contact point, wet patches bloom, and
+water only pours within the bed. Release or leave the bed to stop. The first
+30 ml pauses for a four-second bloom; hold again afterward. Finish the pour
+(from 50 ml), wait three seconds for drawdown, and select Take cup to carry it.
+The view uses original water/drip Foley synced to accepted pouring and draining. R on empty ground sips. Close the view and Q on the
 selected table to pack the box. No score, time limit or failure. Timing and
 ratio are simplified for interaction testing, not a real coffee recipe.
 The tabletop close-up is a static prototype with mapped hotspots; the
-grinder now has its own layered pixel sprites and rotating crank.
+grinder and pour-over each have their own layered pixel sprites and gestures.
 
 ### Rest by the lake
 Unpack and place a chair. Select it, approach, and press R to sit with empty
@@ -106,6 +109,9 @@ godot --headless --script res://tests/drag_test.gd
 godot --headless --script res://tests/grinder_test.gd
 godot --headless --script res://tests/grinder_input_test.gd
 godot --headless --script res://tests/grinder_audio_test.gd
+godot --headless --script res://tests/pour_test.gd
+godot --headless --script res://tests/pour_input_test.gd
+godot --headless --script res://tests/pour_audio_test.gd
 ```
 
 ## Web export

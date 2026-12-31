@@ -62,6 +62,10 @@ scripts/campsite/
   grinder_art.gd                       # independent pale pixel sprites, tabletop and bean depletion
   grinder_input.gd                     # pure knob hit test and angular motion
   grinder_audio.gd                     # movement-driven Foley playback
+  pour_view.gd                         # dedicated top-down pour-over UI
+  pour_input.gd                        # pure bed hit target, angular motion and wetness
+  pour_art.gd                          # pale pixel dripper, kettle, visual wetness
+  pour_audio.gd                        # stream, drawdown and completion Foley
   trunk_view.gd                        # SUV close-up and item hotspots
   pixel_art.gd                         # pine/tent textures, fire/effects
 assets/
@@ -80,8 +84,11 @@ tests/
   grinder_test.gd                      # close-up input, bean visual depletion and brewing
   grinder_input_test.gd                # pure gesture validation
   grinder_audio_test.gd                # motion audio lifecycle and resource validation
+  pour_test.gd                         # viewport input and full brew handoff
+  pour_input_test.gd                   # pure bed pointer and wetness tests
+  pour_audio_test.gd                   # stream/drain audio lifecycle
 docs/wood-design.md                    # gameplay decisions and exact controls
-.github/workflows/web.yml              # import, all eleven tests, export and optional Pages publish
+.github/workflows/web.yml              # import, all fourteen tests, export and optional Pages publish
 ```
 
 Keep rules and wood/equipment inventory mutations in `wood_system.gd` and
@@ -125,8 +132,11 @@ godot --headless --script res://tests/drag_test.gd
 godot --headless --script res://tests/grinder_test.gd
 godot --headless --script res://tests/grinder_input_test.gd
 godot --headless --script res://tests/grinder_audio_test.gd
+godot --headless --script res://tests/pour_test.gd
+godot --headless --script res://tests/pour_input_test.gd
+godot --headless --script res://tests/pour_audio_test.gd
 ```
-All eleven headless tests passed on Godot 4.8 during the faded-pastel grinder revision. Test coverage:
+All fourteen headless tests passed on Godot 4.8 during the pour-over revision. Test coverage:
 projection, movement, tent/fire placement, light toggle, reachability,
 chop, stump/nav update, duplicate prevention, carry/drop, split, fuel, and camper atlas
 dimensions/direction/frame selection, SUV/gear ownership and placement, and map/road/shore connectivity.
@@ -278,3 +288,33 @@ Pages must be enabled. Web build now publishes tested pushes to main automatical
   and uses a commit-prefixed .pck/.wasm/.js so mixed cached builds are avoided.
   Verify the live version.json before diagnosing a stale game, and test the
   live Pages site on actual mobile. A queued workflow is not a verified deploy.
+
+
+## Approved top-down Pour-over mini game
+- Existing tabletop preparation is unchanged: tap dripper for filter, rinse
+  with hot water, load ground coffee; tap again to open Pour-over. A real GUI
+  hotspot owns the tap; tabletop pouring and kettle drag are removed. The
+  tabletop Pour-over button opens the same overlay. Back restores tools;
+  Escape returns to tabletop, then closes coffee. The grinder is unchanged.
+- `pour_view.gd` owns overlay, gesture routing, visual water level, phase
+  labels and Finish/Take cup. `CoffeeSystem` is still sole authority for
+  accepted water (24 ml/s), 30 ml bloom, four-second wait, 50 ml minimum finish,
+  three-second drawdown, taste and finished cup. Only a held contact inside
+  the bed pours; outside pauses, re-entry resumes; bloom/empty cancels the
+  hold so a fresh press is required. Heat and brew timers advance even while
+  the overlay is closed, and tapping Finish may end before capacity.
+- `pour_input.gd` stores 24 visual wetness sectors (three concentric bands,
+  eight clockwise sectors from +X), updated only with accepted ml. Wetness
+  persists in this view across back/reopen/rotation, resets on a new model,
+  and never affects game success. Angular speed is cosmetic/taste feedback;
+  no forced pattern or score. Focus/input cancellation and layout reflow
+  cancel pouring; no stale touch. `pour_art.gd` layers original 1x sprites,
+  local wetness and shrinking bloom bubbles, water trail and kettle motion.
+  Art source `tools/generate_pour.py` regenerates three sprites.
+- `pour_audio.gd`: original Sound-generated nonmusical stream, drain and
+  completion Foley in `assets/audio/coffee/pour_*.wav`, 24 kHz mono PCM16.
+  Stream only on accepted pour and stops on release/outside/bloom; low drip
+  during drawdown, completion cue once, close/focus/resize silence all.
+- Tests `pour_test.gd`, `pour_input_test.gd`, `pour_audio_test.gd` plus
+  responsive geometry regression. Browser/actual-mobile rendering, sound
+  feel and touch ergonomics still require visual/manual QA.

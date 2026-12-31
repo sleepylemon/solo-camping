@@ -373,6 +373,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event is InputEventKey and event.pressed and event.physical_keycode == KEY_ESCAPE:
 			if coffee_view.grinder_view.visible:
 				coffee_view.close_grinder()
+			elif coffee_view.pour_view.visible:
+				coffee_view.close_pour()
 			else:
 				_close_coffee()
 		return

@@ -2,6 +2,9 @@ extends Control
 ## UI: one tabletop, four direct hotspots. Model lives outside this view.
 const Responsive = preload("res://scripts/campsite/responsive_layout.gd")
 const GrinderView = preload("res://scripts/campsite/grinder_view.gd")
+const PourView = preload("res://scripts/campsite/pour_view.gd")
+var pour_view: Control
+var dripper_button: Button
 var grinder_view: Control
 var grinder_button: Button
 const TABLE = preload("res://assets/sprites/coffee/table.png")
@@ -25,10 +28,7 @@ var kettle_rect := Rect2()
 var beans_rect := Rect2()
 var active := ""
 var drag := false
-var angle := 0.0
-var last_speed := 0.0
 var last_hint := ""
-var warning_cooldown := 0.0
 const PANEL := Rect2(104,24,432,270)
 const GRINDER := Rect2(209,75,100,160)
 const DRIP := Rect2(310,100,100,135)
@@ -66,9 +66,21 @@ func build(m, on_exit: Callable, on_take: Callable) -> void:
 	grinder_button.add_theme_stylebox_override("pressed",overlay)
 	grinder_button.pressed.connect(open_grinder)
 	add_child(grinder_button)
+	dripper_button = Button.new()
+	dripper_button.flat = true
+	dripper_button.focus_mode = Control.FOCUS_NONE
+	dripper_button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	dripper_button.tooltip_text = "Prepare or open pour-over"
+	dripper_button.add_theme_stylebox_override("hover",overlay)
+	dripper_button.add_theme_stylebox_override("pressed",overlay)
+	dripper_button.pressed.connect(activate_dripper)
+	add_child(dripper_button)
 	grinder_view = GrinderView.new()
 	add_child(grinder_view)
 	grinder_view.build(close_grinder)
+	pour_view = PourView.new()
+	add_child(pour_view)
+	pour_view.build(close_pour,_take)
 	apply_layout(Vector2(640,360),false)
 	_say("Tap the bean tin, kettle or dripper; tap the grinder to grind.")
 	hide()
@@ -102,8 +114,7 @@ func apply_layout(view: Vector2,portrait: bool) -> void:
 	tall = portrait
 	drag = false # do not pour or grind using a stale coordinate after rotation
 	active = ""
-	last_speed = 0.0
-	heading.visible = tall and not grinder_view.visible
+	heading.visible = tall and not grinder_view.visible and not pour_view.visible
 	if tall:
 		art_rect = Responsive.portrait_art(view)
 		_rect(heading,Vector2(18,22),Vector2(view.x-112,32))
@@ -131,13 +142,16 @@ func apply_layout(view: Vector2,portrait: bool) -> void:
 	grinder_rect = Responsive.map_rect(GRINDER,PANEL,art_rect)
 	_rect(grinder_button,grinder_rect.position,grinder_rect.size)
 	drip_rect = Responsive.map_rect(DRIP,PANEL,art_rect)
+	_rect(dripper_button,drip_rect.position,drip_rect.size)
 	kettle_rect = Responsive.map_rect(KETTLE,PANEL,art_rect)
 	beans_rect = Responsive.map_rect(BEANS,PANEL,art_rect)
 	grinder_view.apply_layout(view,portrait)
+	pour_view.apply_layout(view,portrait)
 	queue_redraw()
 
 func open() -> void:
 	grinder_view.close()
+	pour_view.close()
 	_show_table_controls(true)
 	active = ""
 	drag = false
@@ -147,14 +161,16 @@ func open() -> void:
 func close() -> void:
 	drag = false
 	grinder_view.close()
+	pour_view.close()
 	hide()
 
 func _show_table_controls(shown: bool) -> void:
-	for control in [close_button,hint,info,fill_button,heat_button,finish_button,take_button,grinder_button]:
+	for control in [close_button,hint,info,fill_button,heat_button,finish_button,take_button,grinder_button,dripper_button]:
 		control.visible = shown
 	heading.visible = shown and tall
 
 func open_grinder() -> void:
+	pour_view.close()
 	active = ""
 	drag = false
 	_show_table_controls(false)
@@ -168,6 +184,28 @@ func close_grinder() -> void:
 	active = ""
 	_say("Ground coffee is ready." if model.grind >= 1.0 else "Take your time. You can return to grinding.")
 
+func activate_dripper() -> void:
+	if model.grounds:
+		open_pour()
+	elif model.prepare_filter():
+		_say("Grounds ready. Tap the dripper to pour." if model.grounds else ("Filter rinsed. Grind your beans." if model.rinsed else "Filter in."))
+	else:
+		_say("Wait for hot water and ground coffee.")
+
+func open_pour() -> void:
+	grinder_view.close()
+	active = ""
+	drag = false
+	_show_table_controls(false)
+	pour_view.open(model)
+	queue_redraw()
+
+func close_pour() -> void:
+	pour_view.close()
+	_show_table_controls(true)
+	queue_redraw()
+	_say("Coffee is ready." if model.finished else "You can return to the dripper.")
+
 func _say(value: String) -> void:
 	if hint != null:
 		hint.text = "Uncle: " + value
@@ -179,7 +217,10 @@ func _heat() -> void:
 	_say("I'll let the water warm." if model.start_heat() else "Fill the kettle first, or let it warm.")
 
 func _finish() -> void:
-	_say("Now we wait." if model.finish() else "A little more water first.")
+	if model.grounds:
+		open_pour()
+	else:
+		_say("Prepare the dripper first.")
 
 func _take() -> void:
 	if model.finished:
@@ -188,21 +229,12 @@ func _take() -> void:
 func _process(delta: float) -> void:
 	if not visible:
 		return
-	warning_cooldown = maxf(0.0,warning_cooldown-delta)
-	if drag and active == "drip":
-		if model.pour(delta,last_speed):
-			if last_speed > 6.0 and warning_cooldown == 0.0:
-				_say("Easy now, slow circles.")
-				warning_cooldown = 3.0
-		elif model.bloom > 0.0:
-			_say("Let the coffee bloom a moment.")
-		elif model.poured >= model.water:
-			_say("The kettle is empty. Finish the pour.")
 	info.text = "Poured %d ml" % int(model.poured) if tall else "Beans %d scoops     Grind %d%%     Water %d ml     Heat %d%%     Poured %d ml" % [model.beans,int(model.grind*100),model.water,int(model.heat*100),int(model.poured)]
 	heat_button.text = "Heating..." if model.heating else "Heat water"
 	fill_button.disabled = model.heating or model.heat > 0 or model.water >= 400
 	heat_button.disabled = model.water == 0 or model.heating or model.heat >= 1
-	finish_button.disabled = model.poured < 50 or model.bloom > 0 or model.draining > 0 or model.finished
+	finish_button.disabled = not model.grounds or model.finished
+	finish_button.text = "Pour-over"
 	take_button.disabled = not model.finished
 	if model.finished and last_hint != model.taste():
 		last_hint = model.taste()
@@ -210,7 +242,7 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 func _gui_input(event: InputEvent) -> void:
-	if grinder_view.visible:
+	if grinder_view.visible or pour_view.visible:
 		accept_event()
 		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
@@ -224,47 +256,17 @@ func _gui_input(event: InputEvent) -> void:
 		elif grinder_rect.has_point(p):
 			open_grinder()
 		elif kettle_rect.has_point(p):
-			active = "lift" if model.heat >= 1 and model.grounds and not model.finished else "kettle"
-			drag = active == "lift"
-			_say("Drag the kettle to the dripper." if drag else "Use +100 ml and Heat water.")
+			active = "kettle"
+			_say("Tap the dripper to pour." if model.heat >= 1 and model.grounds else "Use +100 ml and Heat water.")
 		elif drip_rect.has_point(p):
-			if model.finished:
-				_take()
-			elif not model.grounds:
-				if model.prepare_filter():
-					_say("Filter in." if not model.rinsed else ("Grounds ready. Circle to pour." if model.grounds else "Filter rinsed. Grind your beans."))
-				else:
-					_say("Wait for hot water and ground coffee.")
-			else:
-				active = "drip"
-				drag = model.heat >= 1 and model.bloom <= 0 and not model.finished and model.draining <= 0
-				angle = (p-drip_rect.get_center()).angle()
-				last_speed = 0
-				_say("Hold and circle to pour." if drag else "Wait a little.")
-	elif event is InputEventMouseMotion and drag:
-		accept_event()
-		if active == "lift":
-			if drip_rect.has_point(event.position):
-				active = "drip"
-				angle = (event.position-drip_rect.get_center()).angle()
-				last_speed = 0
-			return
-		var center := drip_rect.get_center()
-		var next: float = (event.position-center).angle()
-		var change := absf(wrapf(next-angle,-PI,PI))
-		angle = next
-		last_speed = change / maxf(get_process_delta_time(),0.016)
-		if not drip_rect.grow(16).has_point(event.position):
-			drag = false
+			activate_dripper()
 
 func _draw() -> void:
-	if is_instance_valid(grinder_view) and grinder_view.visible:
+	if is_instance_valid(grinder_view) and (grinder_view.visible or pour_view.visible):
 		return
 	draw_rect(Rect2(Vector2.ZERO,size),Color(0.13,0.20,0.15,0.61))
 	draw_texture_rect(TABLE,art_rect,false)
-	if active == "drip":
-		draw_rect(drip_rect,Color("#f6e5bd"),false,1)
-	elif active == "kettle" or active == "lift":
+	if active == "kettle":
 		draw_rect(kettle_rect,Color("#f6e5bd"),false,1)
 	if model != null and model.bloom > 0:
 		draw_arc(drip_rect.get_center(),18,0,TAU*(model.bloom/4.0),24,Color("#d9c89f"),2)

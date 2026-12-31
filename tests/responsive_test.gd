@@ -98,6 +98,16 @@ func _run() -> void:
 		coffee.apply_layout(view,tall)
 		check(grinder.visible and not grinder.dragging and model.beans==1 and model.grind>0.0,"Resize cancels stale grinder drag without losing progress "+tag)
 		coffee.close_grinder()
+		# The pour-over view has its own touch bounds; no overlapping header/panel.
+		model.grounds=true
+		model.heat=1.0
+		model.water=200
+		coffee.open_pour()
+		var pour: Control=coffee.pour_view
+		check(pour.visible and inside(pour.art_rect,view) and inside(pour.panel_rect,view),"Pour close-up fits "+tag)
+		check(not pour.art_rect.intersects(pour.panel_rect) and not pour.title_label.get_rect().intersects(pour.back_button.get_rect()),"Pour controls do not overlap "+tag)
+		check(inside(pour.finish_button.get_rect(),view) and pour.finish_button.size.y>=44,"Pour finish touch target "+tag)
+		coffee.close_pour()
 		coffee.model = old
 		# The transformed camera coordinates still round trip to a world tile.
 		s.camera.force_update_scroll()

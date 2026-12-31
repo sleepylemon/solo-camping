@@ -54,6 +54,9 @@ jobs:
           godot --headless --script res://tests/grinder_test.gd
           godot --headless --script res://tests/grinder_input_test.gd
           godot --headless --script res://tests/grinder_audio_test.gd
+          godot --headless --script res://tests/pour_test.gd
+          godot --headless --script res://tests/pour_input_test.gd
+          godot --headless --script res://tests/pour_audio_test.gd
       - name: Export Web
         run: |
           mkdir -p build/web
