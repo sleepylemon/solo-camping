@@ -88,6 +88,13 @@ func _run() -> void:
 		check(scene.fire_fuel>before and scene.wood.carried_count==3,"Fuel transfers one small log to burn time.")
 		scene._process(scene.fire_fuel+0.1)
 		check(not scene.fire_lit and scene.fire_fuel==0.0,"Fire expires without game over.")
+	# Fire expiry updates the model before the next audio tick; allow that tick
+	# and the audio server callback to complete before the immediate test quit.
+	scene._process(1.0)
+	await create_timer(0.16).timeout
+	scene.queue_free()
+	await process_frame
+	await create_timer(0.16).timeout
 	for error in errors:
 		push_error(error)
 	print("Wood system test: ", "PASS" if errors.is_empty() else "FAIL")

@@ -45,3 +45,14 @@ with `python tools/generate_forest_pack.py`, `python tools/generate_terrain.py`,
 - `audio/campfire/crackle.wav`: original Sound-generated nonmusical campfire
   Foley, 12.4-second crossfaded loop, mono PCM16 24 kHz. Range and fade are
   controlled by `scripts/campsite/campfire_audio.gd`.
+
+## v0.01a world coffee gear
+- `sprites/equipment/coffee_table_{day,night}.png`: 256×56 atlas, four
+  64×56 frames (base X / coffee tools X / base Y / coffee tools Y). The first
+  grid cell center is frame anchor (32,40); extension at (+16,+8) unrotated
+  or (-16,+8) rotated. Base and kit render separately, with optional burner
+  glow only while heating.
+- `sprites/equipment/coffee_bag_{day,night}.png`: original brown canvas
+  field bag B, 14×14 transparent PNG. Packed art at full size, carry rendered
+  10×10 with hand anchor, directional layering and walk-cycle bob.
+- `python tools/generate_coffee_gear.py` regenerates all four sprites.

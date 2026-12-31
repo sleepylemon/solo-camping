@@ -18,7 +18,7 @@ brown backpack), with an eight-direction idle/walk atlas and day/night palettes.
 Arrival & camp setup groundwork for Milestone 03: the scene starts in the
 morning beside a parked, original green SUV. Its trunk contains the tent,
 fire kit, camp table, chair and coffee box. All five have one source-of-truth location:
-trunk, held, or placed on a tile (coffee box mounts on the table). Approach the SUV, R to open, choose gear,
+trunk, held, or placed on its footprint (coffee bag mounts on the table). Approach the SUV, R to open, choose gear,
 walk, R to enter placement mode, and click nearby ground. Pack and return
 gear to the trunk; the fire must be doused before packing. Table/chair are
 placeable props; the coffee box mounts on the table. R at a chair sits, sips
@@ -29,7 +29,7 @@ The arrival map is now 900 cells (previously 400). The lake extends off-grid
 along the left shoreline; the campsite clearing is centered at (8,15).
 The short, three-tile-wide dirt access road occupies x=23..29, y=2..4,
 enters from the right edge, and ends at the parked SUV. No through-road.
-The camper starts at (23,5), beside the vehicle. Camera follows the camper at 1× landscape / 3× portrait zoom; the concept overview was not a gameplay
+The camper starts at (23,5), beside the vehicle. Camera follows the camper at 1× landscape / 2.7× portrait zoom; the concept overview was not a gameplay
 camera view.
 
 The authored character grid in `pine_lake_layout.gd` matches the approved
@@ -46,6 +46,7 @@ scenes/campsite/first_campsite.tscn     # active scene
 scripts/campsite/
   first_campsite.gd                    # scene orchestration, navigation, selection, animation timing
   campsite_hud.gd                      # adaptive touch/desktop HUD, presentation only
+  action_context.gd                    # pure state-to-available-actions resolver
   responsive_layout.gd                 # orientation, art mapping and shared UI style
   drag_move.gd                         # floating joystick gesture state and direction
   drag_indicator.gd                    # input-transparent joystick feedback
@@ -53,7 +54,7 @@ scripts/campsite/
   wood_art.gd                          # atlas draw helpers for log/stump/axe/carry
   pine_lake_layout.gd                  # authored map and arrival/road/camp coordinates
   terrain_art.gd                       # terrain atlas, edge mask, road and ground props
-  equipment_system.gd                  # single-location gear model: trunk/held/placed
+  equipment_system.gd                  # single-location gear model: trunk/held/placed, table footprint
   equipment_art.gd                     # SUV open/closed and gear atlas
   camper_art.gd                        # character atlas, 8-direction idle/walk and seated pose
   coffee_system.gd                     # freeform pour-over state
@@ -87,8 +88,12 @@ tests/
   pour_test.gd                         # viewport input and full brew handoff
   pour_input_test.gd                   # pure bed pointer and wetness tests
   pour_audio_test.gd                   # stream/drain audio lifecycle
+  campfire_audio_test.gd               # spatial campfire ambience
+  action_context_test.gd               # pure state table
+  context_scene_test.gd                # HUD dispatch and stale actions
+  footprint_test.gd                    # rotation and multi-cell navigation/reach
 docs/wood-design.md                    # gameplay decisions and exact controls
-.github/workflows/web.yml              # import, all fourteen tests, export and optional Pages publish
+.github/workflows/web.yml              # import, all current tests, export and optional Pages publish
 ```
 
 Keep rules and wood/equipment inventory mutations in `wood_system.gd` and
@@ -135,8 +140,12 @@ godot --headless --script res://tests/grinder_audio_test.gd
 godot --headless --script res://tests/pour_test.gd
 godot --headless --script res://tests/pour_input_test.gd
 godot --headless --script res://tests/pour_audio_test.gd
+godot --headless --script res://tests/campfire_audio_test.gd
+godot --headless --script res://tests/action_context_test.gd
+godot --headless --script res://tests/context_scene_test.gd
+godot --headless --script res://tests/footprint_test.gd
 ```
-All fourteen headless tests passed on Godot 4.8 during the pour-over revision. Test coverage:
+All 18 automated suites passed on Godot 4.8 for v0.01a; rerun before every release. Test coverage:
 projection, movement, tent/fire placement, light toggle, reachability,
 chop, stump/nav update, duplicate prevention, carry/drop, split, fuel, and camper atlas
 dimensions/direction/frame selection, SUV/gear ownership and placement, and map/road/shore connectivity.
@@ -201,7 +210,7 @@ Pages must be enabled. Web build now publishes tested pushes to main automatical
   dimensions, not a device/user-agent check. On resize, the root content scale
   base switches to 390×720 portrait or 640×360 landscape. The visible logical
   viewport expands proportionally to fill the canvas; camera zoom is uniform
-  3× portrait, 1× landscape. Authored map boundaries remain, so seeing outside
+  2.7× portrait, 1× landscape. Authored map boundaries remain, so seeing outside
   the map is distinct from letterboxing.
 - Scene owns resize orchestration; `responsive_layout.gd` computes shared art
   geometry and styling. HUD places status/action controls near the lower edge,
@@ -328,3 +337,24 @@ Pages must be enabled. Web build now publishes tested pushes to main automatical
   Foley edited to 12.4s loop, mono PCM16 at 24 kHz, softly limited for rare pops.
 - `campfire_audio_test.gd` covers loading/looping, silence at spawn, range,
   fade and extinguish. Actual listening on web/mobile remains manual QA.
+
+## Release 0.01a — Coffee station, placement and HUD
+- Release tracker [#1](https://github.com/sleepylemon/solo-camping/issues/1).
+  Project `config/version` is authoritative; CI writes it with exact commit SHA in
+  the web deployment `version.json`. Update CHANGELOG.md when shipping a new version.
+- In world view, unpacked coffee tools have their own low-detail day/night
+  sprite layers, aligned to the same two-cell table as its empty state.
+  Packed coffee is a vintage brown canvas bag. Character carry uses directional
+  hand anchors and walking-frame motion; the original camper atlas and other
+  carried equipment are unchanged.
+- Table anchors point to the first tile; the second is +X normally or +Y
+  rotated. Model owns occupied cells and orientation, scene owns terrain and
+  navigation validation, gear selection/packing/reach includes both cells.
+  Placement mode previews a valid footprint and rotates with X or Rotate.
+- Context resolver supplies up to two eligible action IDs. HUD renders only
+  those actions; idle/approaching/chopping use compact status, and trunk/coffee
+  overlays keep their own UI. Select the mounted table then Brew (no immediate
+  automatic open) so Pack coffee remains accessible. Stand remains available
+  while seated with a cup. Scene validates an action again at dispatch time.
+- Camera zoom is uniform 2.7× portrait, 1× landscape. Real phone appearance,
+  hand pose/readability, touch ergonomics and audio listening require manual QA.

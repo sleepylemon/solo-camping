@@ -48,11 +48,24 @@ func _run() -> void:
 		print("Responsive ",target," -> ",view," zoom ",s.camera.zoom)
 		check(s.portrait_mode == tall and s.hud.tall == tall, "Orientation "+tag)
 		check(absf(view.aspect()-Vector2(target).aspect()) < 0.015,"No letterboxing "+tag)
-		check(s.camera.zoom == Vector2.ONE*(3.0 if tall else 1.0),"Uniform camera scale "+tag)
+		check(s.camera.zoom.is_equal_approx(Vector2.ONE*(2.7 if tall else 1.0)),"Uniform camera scale "+tag)
 		check(s.hud.trunk_panel.size.is_equal_approx(view) and s.coffee_view.size.is_equal_approx(view),"Modal coverage "+tag)
 		check(inside(s.hud.top.get_rect(),view) and inside(s.hud.bottom.get_rect(),view),"HUD fits "+tag)
-		for b: Button in [s.hud.tent_button,s.hud.fire_button,s.hud.light_button,s.hud.action_button,s.hud.split_button,s.hud.drop_button]:
-			check(inside(b.get_global_rect(),view),"HUD button inside "+tag+" "+b.text)
+		check(inside(s.hud.light_button.get_global_rect(),view),"Day/night control inside "+tag)
+		# Exercise all context counts immediately without waiting for scene state.
+		s.hud.set_context([])
+		var compact: float = s.hud.bottom.size.y
+		check(not s.hud.context_buttons[0].visible and not s.hud.context_buttons[1].visible,"No idle action buttons "+tag)
+		s.hud.set_context([{"id":"chop","label":"Chop"}])
+		check(s.hud.context_buttons[0].visible and not s.hud.context_buttons[1].visible,"One eligible button "+tag)
+		s.hud.set_context([{"id":"pick","label":"Pick up"},{"id":"split","label":"Split"}])
+		check(s.hud.bottom.size.y>compact and inside(s.hud.bottom.get_rect(),view),"Compact HUD grows only with actions "+tag)
+		for b: Button in s.hud.context_buttons:
+			check(b.visible and inside(b.get_global_rect(),view) and b.size.y>=44,"Context touch target inside "+tag+" "+b.text)
+			check(not b.get_rect().intersects(s.hud.status.get_rect()),"Context avoids status "+tag)
+		check(not s.hud.context_buttons[0].get_rect().intersects(s.hud.context_buttons[1].get_rect()),"Context buttons do not overlap "+tag)
+		check(not s.hud.tent_button.visible and not s.hud.fire_button.visible and not s.hud.action_button.visible and not s.hud.split_button.visible and not s.hud.drop_button.visible,"Legacy controls hidden "+tag)
+		s.hud.set_context([])
 		var trunk: Control = s.hud.trunk_panel
 		check(inside(trunk.art_rect,view),"Trunk art inside "+tag)
 		check(inside(trunk.close_button.get_rect(),view) and inside(trunk.return_button.get_rect(),view),"Trunk controls inside "+tag)

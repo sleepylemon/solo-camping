@@ -10,6 +10,7 @@ const TerrainArt = preload("res://scripts/campsite/terrain_art.gd")
 const WoodArt = preload("res://scripts/campsite/wood_art.gd")
 const WoodSystem = preload("res://scripts/campsite/wood_system.gd")
 const HUD = preload("res://scripts/campsite/campsite_hud.gd")
+const ActionContext = preload("res://scripts/campsite/action_context.gd")
 const GearSystem = preload("res://scripts/campsite/equipment_system.gd")
 const CoffeeSystem = preload("res://scripts/campsite/coffee_system.gd")
 const CoffeeView = preload("res://scripts/campsite/coffee_view.gd")
@@ -58,6 +59,8 @@ var fire_cell: Vector2i:
 	get: return gear.position_of("fire")
 var fire_lit := false
 var placement := ""
+var placement_rotated := false
+var placement_preview := NONE
 var facing := 1
 var camper_direction := CamperArt.DEFAULT_DIRECTION
 var clock := 0.0
@@ -91,7 +94,7 @@ func _apply_responsive_layout() -> void:
 		window.content_scale_size = base
 	var view := get_viewport().get_visible_rect().size
 	# A tall display gets the approved close view. Both axes share one scale.
-	camera.zoom = Vector2.ONE * (3.0 if portrait_mode else 1.0)
+	camera.zoom = Vector2.ONE * (2.7 if portrait_mode else 1.0)
 	if view != applied_view or hud.tall != portrait_mode:
 		_cancel_drag()
 		applied_view = view
@@ -140,6 +143,7 @@ func _build_hud() -> void:
 	hud.build({
 		"tent": _toggle_tent, "fire": _toggle_fire, "light": _toggle_light,
 		"interact": _interact, "split": _split_selected, "drop": _drop_wood,
+		"context": _on_context_action,
 		"take": _take_gear, "return_gear": _return_gear, "close_trunk": _close_trunk,
 	})
 	hud.drag_indicator.model = drag
@@ -165,7 +169,7 @@ func _take_cup() -> void:
 	coffee_view.model = coffee
 	coffee_view.last_hint = ""
 	selected = NONE
-	message = "Your coffee is ready. Walk somewhere peaceful, then R to sip."
+	message = "Your coffee is ready. Walk somewhere peaceful, then Sip."
 
 func _update_hud() -> void:
 	if trunk_open and not _in_reach(CAR_REAR):
@@ -173,54 +177,72 @@ func _update_hud() -> void:
 	hud.status.text = message
 	var carried: String = "Coffee cup" if cup_held else (gear.held_description() if gear.held != "" else wood.carry_description())
 	hud.inventory.text = "PINE LAKE\n%s • %s • Fire %ds" % ["Night" if night else "Morning",carried,ceili(fire_fuel)] if portrait_mode else "PINE LAKE   |   %s   |   Fire: %ds" % [carried,ceili(fire_fuel)]
-	hud.tent_button.text = hud.touch_label("Pack tent [E]" if tent_cell != NONE else "Tent [E]")
-	hud.fire_button.text = hud.touch_label("Douse [F]" if fire_lit else ("Light [F]" if fire_cell != NONE else "Fire [F]"))
 	hud.light_button.text = hud.touch_label("Morning [T]" if night else "Night [T]")
-	var near := _in_reach(selected) and chopping <= 0.0 and not seated
-	var action := "Action [R]"
-	var enabled := false
-	if seated:
-		action = "Sip [R]" if cup_held else "Stand [R]"
-		enabled = true
-	elif gear.item_at(selected) == "chair":
-		action = "Sit [R]"
-		enabled = near and gear.held == "" and wood.carried_count == 0
-	elif selected == CAR_REAR:
-		action = "Trunk [R]"
-		enabled = near
-	elif trees.has(selected):
-		action = "Chop [R]"
-		enabled = near
-	elif wood.has_wood(selected):
-		action = "Pick up [R]"
-		enabled = near
-	elif selected != NONE and selected == fire_cell:
-		action = "Feed [R]"
-		enabled = near
-	elif gear.item_at(selected) != "":
-		if gear.item_at(selected) == "table" and gear.held == "coffee":
-			action = "Set coffee [R]"
-		elif gear.item_at(selected) == "table" and gear.coffee_on_table:
-			action = "Brew [R]"
-		else:
-			action = "Pack [R]"
-		enabled = near
-	elif cup_held:
-		action = "Sip [R]"
-		enabled = _settled()
-	elif gear.held != "":
-		action = "Select table" if gear.held == "coffee" else ("Cancel [R]" if placement != "" else "Place [R]")
-		enabled = _settled() and chopping <= 0.0 and gear.held != "coffee"
-	hud.action_button.text = hud.touch_label(action)
-	hud.action_button.disabled = not enabled
-	var can_pack_fire := near and selected == fire_cell and fire_cell != NONE and not fire_lit
-	var can_pack_coffee: bool = near and gear.coffee_on_table and gear.item_at(selected) == "table" and _hands_free()
-	var can_pack_chair: bool = near and gear.item_at(selected) == "chair" and _hands_free()
-	hud.split_button.text = hud.touch_label("Pack [Q]" if can_pack_fire or can_pack_coffee or gear.item_at(selected) == "chair" else "Split [Q]")
-	hud.drop_button.text = hud.touch_label("Drop [G]")
-	hud.split_button.disabled = not can_pack_fire and not can_pack_coffee and not can_pack_chair and (not near or wood.largest_at(selected) <= WoodSystem.Tier.SMALL or wood.carried_count != 0 or gear.held != "")
-	hud.drop_button.disabled = seated or wood.carried_count == 0 or chopping > 0.0 or not _settled()
+	hud.set_context(_context_actions())
 	hud.update_trunk(trunk_open,gear.trunk,gear.held,GearSystem.NAMES,_hands_free())
+
+func _context_actions() -> Array[Dictionary]:
+	var item: String = gear.item_at(selected)
+	var target := item
+	if selected == CAR_REAR:
+		target = "suv"
+	elif trees.has(selected):
+		target = "tree"
+	elif wood.has_wood(selected):
+		target = "wood"
+	var tier: int = wood.largest_at(selected)
+	var settled := _settled()
+	var near := selected != NONE and _in_reach(selected)
+	var can_pick: bool = tier > 0 and gear.held == "" and not cup_held and (wood.carried_count == 0 or wood.carried_tier == tier) and wood.carried_count < int(WoodSystem.CAPACITY.get(tier,0))
+	return ActionContext.resolve({
+		"busy": chopping > 0.0,
+		"moving": not settled or not steps.is_empty() or _movement_direction() != Vector2.ZERO,
+		"overlay": trunk_open or (is_instance_valid(coffee_view) and coffee_view.visible),
+		"seated": seated, "cup": cup_held, "held": gear.held,
+		"wood_count": wood.carried_count, "wood_tier": wood.carried_tier,
+		"settled": settled, "placement": placement, "near": near, "target": target,
+		"can_pick": can_pick, "can_split": tier > WoodSystem.Tier.SMALL and _hands_free(),
+		"fire_lit": fire_lit, "fire_fuel": fire_fuel, "coffee_on": gear.coffee_on_table
+	})
+
+func _on_context_action(id: String) -> void:
+	# Recheck current game state before accepting a displayed action.
+	var allowed := false
+	for action in _context_actions():
+		if action.id == id:
+			allowed = true
+			break
+	if not allowed:
+		_update_hud()
+		return
+	match id:
+		"chop", "pick", "trunk", "set_coffee", "feed", "brew", "sit":
+			_interact()
+		"split", "pack_coffee":
+			_split_selected()
+		"drop":
+			_drop_wood()
+		"place":
+			_begin_placement(gear.held)
+		"cancel":
+			_begin_placement(gear.held)
+		"rotate":
+			_rotate_placement()
+		"pack":
+			_pack_gear(gear.item_at(selected))
+		"stand":
+			_stand()
+		"sip":
+			_sip()
+		"light", "douse":
+			_toggle_fire()
+	_update_hud()
+	queue_redraw()
+
+func _context_shortcut(index: int) -> void:
+	var actions := _context_actions()
+	if index < actions.size():
+		_on_context_action(actions[index].id)
 
 func _hands_free() -> bool:
 	return wood.carried_count == 0 and gear.held == "" and not cup_held
@@ -345,6 +367,12 @@ func _input(event: InputEvent) -> void:
 	# One pointer stream: Godot emulates mouse events for touch. Once the
 	# world owns a press, consume motion/release even over a HUD button.
 	if not drag.active:
+		if placement != "" and event is InputEventMouseMotion and not trunk_open and not coffee_view.visible:
+			# A Rotate/Cancel press should not move the footprint under the HUD.
+			if hud.top.get_global_rect().has_point(event.position) or hud.bottom.get_global_rect().has_point(event.position):
+				return
+			placement_preview = unproject(get_global_transform_with_canvas().affine_inverse()*event.position)
+			queue_redraw()
 		return
 	if event is InputEventScreenTouch and event.canceled:
 		_cancel_drag()
@@ -399,11 +427,13 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_T:
 				_toggle_light()
 			KEY_R:
-				_interact()
+				_context_shortcut(0)
 			KEY_Q:
-				_split_selected()
+				_context_shortcut(1)
 			KEY_G:
-				_drop_wood()
+				_on_context_action("drop")
+			KEY_X:
+				_rotate_placement()
 			KEY_ESCAPE:
 				_cancel_drag()
 				if seated:
@@ -414,7 +444,11 @@ func _unhandled_input(event: InputEvent) -> void:
 				steps.clear()
 				message = "Take your time."
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and chopping <= 0.0:
-		drag.begin(event.position,get_global_transform_with_canvas().affine_inverse()*event.position)
+		var world_point: Vector2 = get_global_transform_with_canvas().affine_inverse()*event.position
+		if placement != "":
+			placement_preview = unproject(world_point)
+			queue_redraw()
+		drag.begin(event.position,world_point)
 		get_viewport().set_input_as_handled()
 
 func _select_world(world_point: Vector2) -> void:
@@ -424,10 +458,11 @@ func _select_world(world_point: Vector2) -> void:
 		if not wood.has_wood(target) and gear.item_at(target) == "":
 			var closest_depth := -INF
 			for item: String in gear.placed:
-				var base := iso(Vector2(gear.placed[item]))
-				if Rect2(base-Vector2(16,28),Vector2(32,34)).has_point(world_point) and base.y > closest_depth:
-					target = gear.placed[item]
-					closest_depth = base.y
+				for occupied: Vector2i in gear.occupied_cells(item):
+					var base := iso(Vector2(occupied))
+					if Rect2(base-Vector2(16,28),Vector2(32,34)).has_point(world_point) and base.y > closest_depth:
+						target = occupied
+						closest_depth = base.y
 		if gear.item_at(target) != "":
 			_select(target)
 			return
@@ -458,6 +493,8 @@ func _select(target: Vector2i) -> void:
 		return
 	if CAR_FOOTPRINT.has_point(target):
 		target = CAR_REAR
+	elif gear.item_at(target) != "":
+		target = gear.position_of(gear.item_at(target))
 	if target != CAR_REAR:
 		trunk_open = false
 	if target == CAR_REAR or trees.has(target) or wood.has_wood(target) or gear.item_at(target) != "":
@@ -471,20 +508,18 @@ func _select(target: Vector2i) -> void:
 		elif trees.has(target):
 			message = "Selected pine: Chop [R]."
 		elif wood.has_wood(target):
-			message = "Selected wood: Pick up [R] or Split [Q]."
+			message = "Selected wood."
 		elif gear.item_at(target) == "chair":
-			message = "Camp chair: R to sit, Q to pack."
+			message = "Camp chair."
 		elif target == fire_cell:
-			message = "Fire: F to light/douse, R to feed, Q to pack (unlit)."
+			message = "Campfire."
 		else:
 			if gear.item_at(target) == "table" and gear.coffee_on_table:
-				message = "Coffee table: R to brew, Q to pack coffee."
-				if _in_reach(target) and _hands_free():
-					_open_coffee()
+				message = "Coffee station."
 			elif gear.item_at(target) == "table" and gear.held == "coffee":
-				message = "R to set the coffee box on the table."
+				message = "Set the coffee bag on the table."
 			else:
-				message = "Selected %s: R to pack." % GearSystem.NAMES[gear.item_at(target)]
+				message = "Selected %s." % GearSystem.NAMES[gear.item_at(target)]
 	elif _walkable(target):
 		selected = NONE
 		_set_path(target)
@@ -495,15 +530,23 @@ func _set_path(target: Vector2i) -> void:
 	for i in range(1,path.size()):
 		steps.append(path[i])
 
+func _target_cells(target: Vector2i) -> Array[Vector2i]:
+	var item: String = gear.item_at(target)
+	if item != "":
+		return gear.occupied_cells(item)
+	var cells: Array[Vector2i] = [target]
+	return cells
+
 func _walk_to_neighbor(target: Vector2i) -> void:
 	var best: Array[Vector2i] = []
-	for d: Vector2i in DIRECTIONS:
-		var at := target + d
-		if not _walkable(at):
-			continue
-		var path := navigation.get_id_path(next_cell,at)
-		if not path.is_empty() and (best.is_empty() or path.size()<best.size()):
-			best.assign(path)
+	for occupied: Vector2i in _target_cells(target):
+		for d: Vector2i in DIRECTIONS:
+			var at := occupied + d
+			if not _walkable(at):
+				continue
+			var path := navigation.get_id_path(next_cell,at)
+			if not path.is_empty() and (best.is_empty() or path.size()<best.size()):
+				best.assign(path)
 	steps.clear()
 	for i in range(1,best.size()):
 		steps.append(best[i])
@@ -512,7 +555,12 @@ func _settled() -> bool:
 	return player_grid.distance_to(Vector2(next_cell)) < 0.01 and cell == next_cell
 
 func _in_reach(target: Vector2i) -> bool:
-	return target != NONE and _settled() and absi(target.x-cell.x)+absi(target.y-cell.y)<=1
+	if target == NONE or not _settled():
+		return false
+	for occupied: Vector2i in _target_cells(target):
+		if absi(occupied.x-cell.x)+absi(occupied.y-cell.y)<=1:
+			return true
+	return false
 
 func _interact() -> void:
 	if seated:
@@ -525,7 +573,7 @@ func _interact() -> void:
 		_sip()
 		return
 	if gear.held == "coffee" and selected == NONE:
-		message = "Select a placed camp table to set down the coffee box."
+		message = "Select a placed camp table to set down the coffee bag."
 		return
 	if chopping <= 0.0 and selected == NONE and gear.held != "" and _settled():
 		_begin_placement(gear.held)
@@ -562,7 +610,7 @@ func _interact() -> void:
 		_sit()
 	elif gear.item_at(selected) == "table" and gear.held == "coffee":
 		if gear.mount_coffee():
-			message = "Coffee box on the table. Tap the table to brew."
+			message = "Coffee bag on the table. Tap the table to brew."
 	elif gear.item_at(selected) == "table" and gear.coffee_on_table:
 		_open_coffee()
 	elif gear.item_at(selected) != "":
@@ -613,7 +661,7 @@ func _split_selected() -> void:
 			coffee = CoffeeSystem.new()
 			coffee_view.model = coffee
 			selected = NONE
-			message = "Coffee box packed. Return it to the SUV."
+			message = "Coffee bag packed. Return it to the SUV."
 		return
 	if selected == fire_cell and fire_cell != NONE:
 		_pack_gear("fire")
@@ -644,7 +692,45 @@ func _begin_placement(item: String) -> void:
 	trunk_open = false
 	steps.clear()
 	placement = "" if placement == item else item
-	message = "Tap a nearby clear tile to place %s." % GearSystem.NAMES[item] if placement != "" else "Carrying %s." % GearSystem.NAMES[item]
+	placement_rotated = false
+	placement_preview = _choose_placement_preview()
+	if placement == "table":
+		message = "Choose two clear tiles. X to rotate, tap to place."
+	elif placement != "":
+		message = "Tap a nearby clear tile to place %s." % GearSystem.NAMES[item]
+	else:
+		message = "Carrying %s." % GearSystem.NAMES[item]
+
+func _placement_valid(item: String, target: Vector2i, rotated: bool = false) -> bool:
+	var cells := GearSystem.footprint(item,target,rotated)
+	if cells.is_empty():
+		return false
+	for occupied: Vector2i in cells:
+		if not _walkable(occupied) or gear.item_at(occupied) != "" or wood.has_wood(occupied) or wood.stumps.has(occupied) or occupied == cell or occupied == next_cell or occupied.distance_to(cell) > 3.0:
+			return false
+	return true
+
+func _choose_placement_preview() -> Vector2i:
+	if placement == "":
+		return NONE
+	for d: Vector2i in DIRECTIONS:
+		if _placement_valid(placement,cell+d,placement_rotated):
+			return cell+d
+	for y in range(cell.y-3,cell.y+4):
+		for x in range(cell.x-3,cell.x+4):
+			var candidate := Vector2i(x,y)
+			if _placement_valid(placement,candidate,placement_rotated):
+				return candidate
+	return NONE
+
+func _rotate_placement() -> void:
+	if placement != "table" or gear.held != "table":
+		return
+	placement_rotated = not placement_rotated
+	if placement_preview == NONE:
+		placement_preview = _choose_placement_preview()
+	message = "Table turned. Tap a clear two-tile anchor to place."
+	queue_redraw()
 
 func _pack_gear(item: String) -> void:
 	var at: Vector2i = gear.position_of(item)
@@ -654,8 +740,10 @@ func _pack_gear(item: String) -> void:
 	if item == "fire" and fire_lit:
 		message = "Douse the fire before packing it."
 		return
+	var occupied_cells: Array[Vector2i] = gear.occupied_cells(item)
 	if gear.pack(item):
-		navigation.set_point_solid(at,false)
+		for occupied: Vector2i in occupied_cells:
+			navigation.set_point_solid(occupied,false)
 		if item == "fire":
 			fire_fuel = 0.0
 		selected = NONE
@@ -693,20 +781,42 @@ func _toggle_light() -> void:
 	message = "The forest settles into twilight." if night else "A fresh morning by the lake."
 
 func _place(target: Vector2i) -> void:
-	if not _walkable(target) or wood.has_wood(target) or wood.stumps.has(target) or target == cell or target == next_cell or target.distance_to(cell) > 3.0:
-		message = "Choose an empty tile within 3 tiles of the camper."
+	if placement == "":
+		message = "Take equipment from the trunk first."
 		return
-	if placement == "" or not gear.place(placement,target):
+	placement_preview = target
+	if not _placement_valid(placement,target,placement_rotated):
+		message = "Choose two empty tiles within 3 tiles." if placement == "table" else "Choose an empty tile within 3 tiles of the camper."
+		return
+	if not gear.place(placement,target,placement_rotated):
 		message = "Take equipment from the trunk first."
 		return
 	steps.clear()
-	navigation.set_point_solid(target,true)
+	for occupied: Vector2i in gear.occupied_cells(placement):
+		navigation.set_point_solid(occupied,true)
 	if placement == "fire":
 		fire_lit = true
 		fire_fuel = FIREWOOD_SECONDS
 	message = "%s is ready." % GearSystem.NAMES[placement]
 	placement = ""
+	placement_preview = NONE
+	placement_rotated = false
 	selected = NONE
+
+func _draw_placement_preview() -> void:
+	if placement == "" or placement_preview == NONE:
+		return
+	var valid := _placement_valid(placement,placement_preview,placement_rotated)
+	var fill := Color("#88c5a566") if valid else Color("#e19a9666")
+	var edge := Color("#bde3ba") if valid else Color("#ffb6a9")
+	for occupied: Vector2i in GearSystem.footprint(placement,placement_preview,placement_rotated):
+		if not in_bounds(occupied):
+			continue
+		var pos := iso(Vector2(occupied))
+		var diamond := PackedVector2Array([pos+Vector2(-15,0),pos+Vector2(0,-7),pos+Vector2(15,0),pos+Vector2(0,7)])
+		draw_colored_polygon(diamond,fill)
+		diamond.append(diamond[0])
+		draw_polyline(diamond,edge,2.0)
 
 func _draw() -> void:
 	for y in SIZE:
@@ -716,12 +826,14 @@ func _draw() -> void:
 			TerrainArt.draw_tile(self,pos,int(tiles.get(p,0)),lake.has(p),night,_is_dirt(p),int(terrain_edges.get(p,0)),p.y - Layout.ROAD.position.y if Layout.is_road(p) else -1)
 			if decorations.has(p) and gear.item_at(p) == "" and not wood.has_wood(p):
 				TerrainArt.draw_decoration(self,pos,decorations[p],night)
-			if placement != "" and _walkable(p) and not wood.has_wood(p) and not wood.stumps.has(p) and p != cell and p != next_cell and p.distance_to(cell) <= 3.0:
-				Art.outline_tile(self, pos)
+			if placement != "" and p.distance_to(cell) <= 3.0 and _placement_valid(placement,p,placement_rotated):
+				Art.outline_tile(self,pos)
 			if lake.has(p) and (x + y) % 3 == 0:
 				Art.ripple(self, pos, clock, x + y)
+	_draw_placement_preview()
 	if selected != NONE:
-		Art.outline_tile(self,iso(Vector2(selected)))
+		for occupied: Vector2i in _target_cells(selected):
+			Art.outline_tile(self,iso(Vector2(occupied)))
 	# Painter's algorithm: feet / base position sorted by isometric depth.
 	var objects: Array[Dictionary] = [{"kind":"suv","p":Vector2(CAR_REAR)}]
 	for p: Vector2i in trees:
@@ -732,7 +844,10 @@ func _draw() -> void:
 		objects.append({"kind":"wood","p":Vector2(p),"items":wood.piles[p]})
 	for item: String in ["table","chair"]:
 		if gear.placed.has(item):
-			objects.append({"kind":"equipment","p":Vector2(gear.placed[item]),"item":item})
+			var anchor: Vector2i = gear.position_of(item)
+			var occupied: Array[Vector2i] = gear.occupied_cells(item)
+			# The front footprint tile controls sorting; art remains anchor-relative.
+			objects.append({"kind":"equipment","p":Vector2(occupied.back()),"anchor":anchor,"item":item})
 	if tent_cell != NONE:
 		objects.append({"kind": "tent", "p": Vector2(tent_cell)})
 	if fire_cell != NONE:
@@ -755,19 +870,25 @@ func _draw() -> void:
 					Art.tree(self,pos,object.variant,night)
 			"suv": GearArt.draw_suv(self,iso(CAR_CENTER),night,trunk_open)
 			"equipment":
-				GearArt.draw_gear(self,pos,object.item,night,false)
-				if object.item == "table" and gear.coffee_on_table:
-					GearArt.draw_gear(self,pos+Vector2(0,-12),"coffee",night,true)
-				elif object.item == "chair" and seated:
-					CamperArt.draw_seated(self,pos,night,cup_held,sip_time > 0.0)
+				if object.item == "table":
+					GearArt.draw_table(self,iso(Vector2(object.anchor)),gear.is_rotated("table"),night,gear.coffee_on_table,coffee.heating)
+				else:
+					GearArt.draw_gear(self,pos,object.item,night,false)
+					if object.item == "chair" and seated:
+						CamperArt.draw_seated(self,pos,night,cup_held,sip_time > 0.0)
 			"stump": WoodArt.sprite(self,pos,0,night)
 			"wood": WoodArt.pile(self,pos,object.items,night)
 			"tent": Art.tent(self, pos, night)
 			"fire": Art.fire(self, pos, fire_lit, clock)
 			"camper":
-				CamperArt.draw_camper(self,pos,camper_direction,player_grid.distance_to(Vector2(next_cell))>0.01,clock,night)
+				var moving := player_grid.distance_to(Vector2(next_cell))>0.01
+				if gear.held == "coffee":
+					GearArt.draw_coffee_carry(self,pos,camper_direction,moving,clock,night,true)
+				CamperArt.draw_camper(self,pos,camper_direction,moving,clock,night)
 				WoodArt.carry(self,pos,wood.carried_tier,wood.carried_count,night,facing)
-				if gear.held != "":
+				if gear.held == "coffee":
+					GearArt.draw_coffee_carry(self,pos,camper_direction,moving,clock,night,false)
+				elif gear.held != "":
 					GearArt.draw_gear(self,pos+Vector2(facing*3,-12),gear.held,night,true)
 				if cup_held or sip_time > 0.0:
 					var at := pos+Vector2(facing*7,-21 if sip_time > 0.0 else -14)

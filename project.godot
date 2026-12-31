@@ -3,6 +3,7 @@ config_version=5
 
 [application]
 config/name="Solo Camping"
+config/version="0.01a"
 run/main_scene="res://scenes/campsite/first_campsite.tscn"
 config/features=PackedStringArray("4.3", "GL Compatibility")
 

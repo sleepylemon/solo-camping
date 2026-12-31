@@ -58,6 +58,9 @@ jobs:
           godot --headless --script res://tests/pour_input_test.gd
           godot --headless --script res://tests/pour_audio_test.gd
           godot --headless --script res://tests/campfire_audio_test.gd
+          godot --headless --script res://tests/action_context_test.gd
+          godot --headless --script res://tests/context_scene_test.gd
+          godot --headless --script res://tests/footprint_test.gd
       - name: Export Web
         run: |
           mkdir -p build/web
@@ -71,7 +74,9 @@ jobs:
           test -s "build/web/$version.pck"
           test -s "build/web/$version.js"
           grep -q "$version" build/web/index.html
-          printf '{"commit":"%s","executable":"%s"}\n' "$GITHUB_SHA" "$version" > build/web/version.json
+          release_version="$(sed -n 's/^config\/version="\([^"]*\)"$/\1/p' project.godot)"
+          test -n "$release_version"
+          printf '{"version":"%s","commit":"%s","executable":"%s"}\n' "$release_version" "$GITHUB_SHA" "$version" > build/web/version.json
       - uses: actions/upload-artifact@v4
         with:
           name: solo-camping-web

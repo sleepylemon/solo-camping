@@ -6,19 +6,29 @@ const DragIndicator = preload("res://scripts/campsite/drag_indicator.gd")
 var drag_indicator: Control
 var status: Label
 var inventory: Label
-var tent_button: Button
-var fire_button: Button
 var light_button: Button
-var action_button: Button
-var split_button: Button
-var drop_button: Button
 var trunk_panel: Control
 var top: Panel
 var bottom: Panel
-var hint: Label
 var tall := false
 
+## Two reusable button slots; never show disabled or meaningless actions.
+var context_buttons: Array[Button] = []
+var context_actions: Array[Dictionary] = []
+var _context_handler: Callable
+var _armed_context: Array[String] = ["",""]
+var _view := Vector2(640,360)
+
+## Retained hidden for old scene/test clients; not functional controls.
+var tent_button: Button
+var fire_button: Button
+var action_button: Button
+var split_button: Button
+var drop_button: Button
+var hint: Label
+
 func build(actions: Dictionary) -> void:
+	_context_handler = actions.get("context",Callable())
 	drag_indicator = DragIndicator.new()
 	add_child(drag_indicator)
 	top = Panel.new()
@@ -30,18 +40,33 @@ func build(actions: Dictionary) -> void:
 	add_child(bottom)
 	status = _label("",bottom,13)
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	tent_button = _button("Tent [E]",bottom,actions.tent)
-	fire_button = _button("Fire [F]",bottom,actions.fire)
+	status.max_lines_visible = 2
+	status.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	status.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	light_button = _button("Night [T]",top,actions.light)
-	action_button = _button("Action [R]",bottom,actions.interact,true)
-	split_button = _button("Split [Q]",bottom,actions.split)
-	drop_button = _button("Drop [G]",bottom,actions.drop)
+	for i in range(2):
+		var b := _button("",bottom,_context_pressed.bind(i),i==0)
+		b.button_down.connect(_context_down.bind(i))
+		b.hide()
+		context_buttons.append(b)
+	# Compatibility-only nodes. They cannot receive input and stay hidden.
+	tent_button = _retired_button()
+	fire_button = _retired_button()
+	action_button = _retired_button()
+	split_button = _retired_button()
+	drop_button = _retired_button()
 	hint = _label("",bottom,10)
-	hint.modulate = Responsive.MUTED
+	hint.hide()
 	trunk_panel = Trunk.new()
 	add_child(trunk_panel)
 	trunk_panel.build(actions)
 	apply_layout(Vector2(640,360),false)
+
+func _retired_button() -> Button:
+	var b := _button("",bottom)
+	b.disabled = true
+	b.hide()
+	return b
 
 func _label(value: String, parent: Control, size_px: int) -> Label:
 	var l := Label.new()
@@ -53,14 +78,15 @@ func _label(value: String, parent: Control, size_px: int) -> Label:
 	parent.add_child(l)
 	return l
 
-func _button(title: String,parent: Control,action: Callable,primary: bool = false) -> Button:
+func _button(title: String,parent: Control,action: Callable = Callable(),primary: bool = false) -> Button:
 	var button := Button.new()
 	button.text = title
 	button.add_theme_font_size_override("font_size",11)
 	button.clip_text = true
 	Responsive.style_button(button,primary)
 	parent.add_child(button)
-	button.pressed.connect(action)
+	if action.is_valid():
+		button.pressed.connect(action)
 	return button
 
 func _rect(c: Control,p: Vector2,s: Vector2) -> void:
@@ -68,48 +94,75 @@ func _rect(c: Control,p: Vector2,s: Vector2) -> void:
 	c.size = s.round()
 
 func apply_layout(view: Vector2,portrait: bool) -> void:
+	_view = view
 	tall = portrait
 	_rect(drag_indicator,Vector2.ZERO,view)
 	var w := view.x-24.0
 	if tall:
-		_rect(top,Vector2(12,12),Vector2(w,70))
-		_rect(inventory,Vector2(12,8),Vector2(w-110,54))
+		_rect(top,Vector2(12,12),Vector2(w,64))
+		_rect(inventory,Vector2(12,5),Vector2(w-110,54))
 		inventory.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		inventory.add_theme_font_size_override("font_size",15)
-		_rect(light_button,Vector2(w-89,10),Vector2(79,50))
-		_rect(bottom,Vector2(12,view.y-210),Vector2(w,198))
-		_rect(status,Vector2(12,8),Vector2(w-24,42))
-		status.add_theme_font_size_override("font_size",14)
-		var inner := w-24.0
-		var action_w := floorf(inner*0.46)
-		var other_w := floorf((inner-action_w-12.0)*0.5)
-		_rect(action_button,Vector2(12,57),Vector2(action_w,56))
-		_rect(split_button,Vector2(18+action_w,57),Vector2(other_w,56))
-		_rect(drop_button,Vector2(24+action_w+other_w,57),Vector2(inner-action_w-other_w-12,56))
-		_rect(tent_button,Vector2(12,120),Vector2((inner-6)/2,56))
-		_rect(fire_button,Vector2(18+(inner-6)/2,120),Vector2((inner-6)/2,56))
-		_rect(hint,Vector2(12,180),Vector2(inner,15))
-		hint.text = "Drag to walk • Tap objects to interact"
-		for b in [tent_button,fire_button,light_button,action_button,split_button,drop_button]:
-			b.add_theme_font_size_override("font_size",14)
+		_rect(light_button,Vector2(w-89,7),Vector2(79,50))
+		light_button.add_theme_font_size_override("font_size",14)
 	else:
 		_rect(top,Vector2(12,10),Vector2(minf(w,616),48))
 		_rect(inventory,Vector2(10,8),Vector2(top.size.x-116,32))
 		inventory.autowrap_mode = TextServer.AUTOWRAP_OFF
 		inventory.add_theme_font_size_override("font_size",12)
 		_rect(light_button,Vector2(top.size.x-104,7),Vector2(94,34))
-		_rect(bottom,Vector2(12,view.y-110),Vector2(w,98))
-		_rect(status,Vector2(8,4),Vector2(w-16,23))
-		status.add_theme_font_size_override("font_size",11)
-		var bw := (w-16.0-4.0*5)/5.0
-		var row := [tent_button,fire_button,action_button,split_button,drop_button]
-		for i in row.size():
-			_rect(row[i],Vector2(8+i*(bw+5),29),Vector2(bw,46))
-			row[i].add_theme_font_size_override("font_size",11)
 		light_button.add_theme_font_size_override("font_size",11)
-		_rect(hint,Vector2(8,79),Vector2(w-16,16))
-		hint.text = "WASD / drag to walk • tap objects • R to interact"
+	_layout_context()
 	trunk_panel.apply_layout(view,portrait)
+
+func _layout_context() -> void:
+	var w := _view.x-24.0
+	var margin := 10.0
+	var status_h := 42.0 if tall else 32.0
+	var button_h := 54.0 if tall else 44.0
+	var h := margin*2+status_h
+	if not context_actions.is_empty():
+		h += button_h+4.0
+	_rect(bottom,Vector2(12,_view.y-h-12),Vector2(w,h))
+	_rect(status,Vector2(margin,margin),Vector2(w-margin*2,status_h))
+	status.add_theme_font_size_override("font_size",14 if tall else 12)
+	var inner := w-margin*2
+	var bw := (inner-8.0)*0.5 if context_actions.size()==2 else inner
+	for i in range(2):
+		var b := context_buttons[i]
+		b.visible = i<context_actions.size()
+		if b.visible:
+			_rect(b,Vector2(margin+i*(bw+8.0),margin+status_h+4.0),Vector2(bw,button_h))
+			b.add_theme_font_size_override("font_size",15 if tall else 12)
+
+func set_context(actions: Array) -> void:
+	var next: Array[Dictionary] = []
+	for entry in actions:
+		if next.size()>=2:
+			break
+		if entry is Dictionary and entry.has("id") and entry.has("label"):
+			next.append(entry.duplicate())
+	if next==context_actions:
+		return
+	context_actions=next
+	for i in range(context_actions.size()):
+		context_buttons[i].text = str(context_actions[i].label)
+	_layout_context()
+
+func _context_down(index: int) -> void:
+	_armed_context[index] = str(context_actions[index].id) if index<context_actions.size() else ""
+
+func _context_pressed(index: int) -> void:
+	if index>=context_actions.size() or not context_buttons[index].visible:
+		_armed_context[index]=""
+		return
+	var id := str(context_actions[index].id)
+	# A changing action while pressed (e.g. a fire burning out) must not
+	# accidentally activate the newly assigned action on release.
+	var armed := _armed_context[index]
+	_armed_context[index]=""
+	if (armed=="" or armed==id) and _context_handler.is_valid():
+		_context_handler.call(id)
 
 func touch_label(value: String) -> String:
 	if not tall:

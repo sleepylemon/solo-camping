@@ -2,6 +2,8 @@
 
 A cozy, atmospheric isometric pixel-art game about spending quiet time in nature.
 
+**Current release: 0.01a** · [Changelog](CHANGELOG.md)
+
 ## Milestone 02 — A Day in the Woods
 
 Arrive at Pine Lake in the morning with a parked SUV. Unpack your camping gear, pitch your tent, gather wood, carry it back to camp,
@@ -20,9 +22,10 @@ See the [uncle camper preview](docs/uncle-camper-preview.png).
 | WASD / arrows | Move |
 | Mouse click / tap | Walk or select an object and approach |
 | Hold and drag on the map | Walk in the drag direction; release to stop |
-| R / Action | Trunk, gear, wood/fire, coffee, sit/sip/stand |
-| Q / Split | Split a log, or pack a doused fire kit, coffee box or empty chair |
+| R / primary action | Trunk, gear, wood/fire, coffee, sit/sip/stand |
+| Q / secondary action | e.g. split a log, pack equipment or stand |
 | G / Drop | Put carried wood on the current tile |
+| X / Rotate | Rotate the two-cell table while placing it |
 | E / Tent | Choose nearby tile to place tent, or pack |
 | F / Fire | Place a campfire, then toggle light/douse |
 | T | Switch morning/night palette |
@@ -31,7 +34,7 @@ See the [uncle camper preview](docs/uncle-camper-preview.png).
 ### Play on mobile or tablet
 
 The viewport fills the available browser canvas and adjusts to portrait or
-landscape automatically. Portrait zooms in for easier tapping. Press and drag
+landscape automatically. Portrait uses 2.7× zoom; landscape stays at 1×. The bottom HUD shows zero to two available context actions only. Press and drag
 anywhere on the playable map to walk with a floating joystick (eight directions).
 Return to the center or release to stop after the current step. A short tap
 still walks to a tile or selects equipment; use the contextual lower buttons. The trunk
@@ -52,14 +55,14 @@ after unpacking. Layout data lives in `scripts/campsite/pine_lake_layout.gd`.
 Click the parked SUV and wait until the camper reaches its rear. Press R (Trunk)
 to open it and choose a tent, fire kit, table, chair, or coffee box by tapping the object in the close-up. Carry one equipment item
 at a time. Walk to the desired location, press R (Place), then tap an empty
-nearby tile. Select a placed tent/table and press R (Pack); Q packs a vacant chair. Return to the
+nearby tile. The table uses two adjacent grid cells; X or Rotate changes its orientation before tapping a valid anchor. Select either cell of the placed table. Select a placed tent/table and choose Pack; choose Pack on a vacant chair. Return to the
 trunk and use Return held gear. Douse the fire with F before packing it with Q.
 Gear cannot be placed until unpacked from the SUV.
 
 ### Coffee prototype
 Place the camp table first, then carry the coffee box from the SUV and select
-the table, R to mount it. Tap the table when within reach to open the four-tool
-close-up (R also opens); close it to return to camp. Tap the tin to add scoops,
+the table, R or Set coffee to mount it. The packed brown canvas bag becomes four arranged coffee tools. Select the table when within reach, then choose Brew (R) to open the four-tool
+close-up; close it to return to camp. Tap the tin to add scoops,
 fill the kettle in 100 ml increments and heat it. Tap the grinder to open its
 top-down mini game; hold the visible knob and rotate the handle in either direction. Visible
 beans gradually disappear over three full turns; return to the tabletop when
