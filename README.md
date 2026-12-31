@@ -60,7 +60,10 @@ Gear cannot be placed until unpacked from the SUV.
 Place the camp table first, then carry the coffee box from the SUV and select
 the table, R to mount it. Tap the table when within reach to open the four-tool
 close-up (R also opens); close it to return to camp. Tap the tin to add scoops,
-fill the kettle in 100 ml increments and heat it while circling the grinder.
+fill the kettle in 100 ml increments and heat it. Tap the grinder to open its
+top-down mini game; hold and rotate the handle in either direction. Visible
+beans gradually disappear over three full turns; return to the tabletop when
+ready. Closing or rotating the view preserves progress.
 Tap the dripper to prepare, rinse and load the filter when ready. Drag the hot
 kettle to the dripper or circle directly over the dripper to pour. The first
 30 ml pauses for a four-second bloom. Finish the pour, wait for draining, then
@@ -99,6 +102,7 @@ godot --headless --script res://tests/coffee_test.gd
 godot --headless --script res://tests/seating_test.gd
 godot --headless --script res://tests/responsive_test.gd
 godot --headless --script res://tests/drag_test.gd
+godot --headless --script res://tests/grinder_test.gd
 ```
 
 ## Web export

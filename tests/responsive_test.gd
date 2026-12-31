@@ -78,19 +78,24 @@ func _run() -> void:
 		coffee.model = model
 		click(coffee,coffee.beans_rect.get_center())
 		check(model.beans == 1,"Bean tap maps correctly "+tag)
-		var center: Vector2 = coffee.grinder_rect.get_center()
+		click(coffee,coffee.grinder_rect.get_center())
+		var grinder: Control = coffee.grinder_view
+		check(grinder.visible and inside(grinder.art_rect,view) and inside(grinder.back_button.get_rect(),view),"Grinder close-up fits "+tag)
+		var center: Vector2 = grinder.center
+		var r: float = grinder.radius*0.8
 		var event := InputEventMouseButton.new()
 		event.button_index=MOUSE_BUTTON_LEFT
 		event.pressed=true
-		event.position=center+Vector2(10,0)
-		coffee._gui_input(event)
+		event.position=center+Vector2(r,0)
+		grinder._gui_input(event)
 		for i in range(1,12):
 			var m := InputEventMouseMotion.new()
-			m.position=center+Vector2.from_angle(i*PI/6.0)*10.0
-			coffee._gui_input(m)
+			m.position=center+Vector2.from_angle(i*PI/6.0)*r
+			grinder._gui_input(m)
 		check(model.grind>0.0,"Circular grinder gesture works "+tag)
 		coffee.apply_layout(view,tall)
-		check(not coffee.drag and model.beans==1 and model.grind>0.0,"Resize cancels stale drag without losing progress "+tag)
+		check(grinder.visible and not grinder.dragging and model.beans==1 and model.grind>0.0,"Resize cancels stale grinder drag without losing progress "+tag)
+		coffee.close_grinder()
 		coffee.model = old
 		# The transformed camera coordinates still round trip to a world tile.
 		s.camera.force_update_scroll()

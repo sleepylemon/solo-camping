@@ -47,6 +47,7 @@ jobs:
           godot --headless --script res://tests/seating_test.gd
           godot --headless --script res://tests/responsive_test.gd
           godot --headless --script res://tests/drag_test.gd
+          godot --headless --script res://tests/grinder_test.gd
       - name: Export Web
         run: |
           mkdir -p build/web

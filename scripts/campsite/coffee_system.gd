@@ -46,10 +46,15 @@ func tick(delta: float) -> void:
 			finished = true
 
 func turn(amount: float) -> bool:
-	if beans == 0 or grind >= 1.0 or grounds:
+	if beans == 0 or grind >= 1.0 or grounds or amount <= 0.0:
 		return false
 	grind = minf(1.0,grind+amount/(TAU*3.0))
+	if grind > 1.0-0.000001:
+		grind = 1.0
 	return true
+
+func remaining_beans_fraction() -> float:
+	return 0.0 if beans == 0 else 1.0-grind
 
 func prepare_filter() -> bool:
 	if not filter_ready:

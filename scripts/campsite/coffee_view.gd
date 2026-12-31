@@ -1,6 +1,8 @@
 extends Control
 ## UI: one tabletop, four direct hotspots. Model lives outside this view.
 const Responsive = preload("res://scripts/campsite/responsive_layout.gd")
+const GrinderView = preload("res://scripts/campsite/grinder_view.gd")
+var grinder_view: Control
 const TABLE = preload("res://assets/sprites/coffee/table.png")
 var model
 var exit_action: Callable
@@ -48,8 +50,11 @@ func build(m, on_exit: Callable, on_take: Callable) -> void:
 	heat_button = _button("Heat water",_heat)
 	finish_button = _button("Finish pour",_finish)
 	take_button = _button("Take cup",_take)
+	grinder_view = GrinderView.new()
+	add_child(grinder_view)
+	grinder_view.build(close_grinder)
 	apply_layout(Vector2(640,360),false)
-	_say("Tap the bean tin, kettle or dripper; circle the grinder.")
+	_say("Tap the bean tin, kettle or dripper; tap the grinder to grind.")
 	hide()
 
 func _button(title: String, cb: Callable) -> Button:
@@ -111,13 +116,25 @@ func apply_layout(view: Vector2,portrait: bool) -> void:
 	drip_rect = Responsive.map_rect(DRIP,PANEL,art_rect)
 	kettle_rect = Responsive.map_rect(KETTLE,PANEL,art_rect)
 	beans_rect = Responsive.map_rect(BEANS,PANEL,art_rect)
+	grinder_view.apply_layout(view,portrait)
 	queue_redraw()
 
 func open() -> void:
+	grinder_view.close()
 	active = ""
 	drag = false
 	show()
 	_say("Take your time. Choose any of the four tools.")
+
+func close() -> void:
+	drag = false
+	grinder_view.close()
+	hide()
+
+func close_grinder() -> void:
+	grinder_view.close()
+	active = ""
+	_say("Ground coffee is ready." if model.grind >= 1.0 else "Take your time. You can return to grinding.")
 
 func _say(value: String) -> void:
 	if hint != null:
@@ -170,10 +187,9 @@ func _gui_input(event: InputEvent) -> void:
 		if beans_rect.has_point(p):
 			_say("One scoop." if model.scoop() else "There are enough beans.")
 		elif grinder_rect.has_point(p):
-			active = "grind"
-			drag = model.beans > 0 and model.grind < 1
-			angle = (p-grinder_rect.get_center()).angle()
-			_say("Circle the handle slowly." if drag else "Add beans first, or the grind is ready.")
+			active = ""
+			drag = false
+			grinder_view.open(model)
 		elif kettle_rect.has_point(p):
 			active = "lift" if model.heat >= 1 and model.grounds and not model.finished else "kettle"
 			drag = active == "lift"
@@ -200,25 +216,18 @@ func _gui_input(event: InputEvent) -> void:
 				angle = (event.position-drip_rect.get_center()).angle()
 				last_speed = 0
 			return
-		var center := grinder_rect.get_center() if active == "grind" else drip_rect.get_center()
+		var center := drip_rect.get_center()
 		var next: float = (event.position-center).angle()
 		var change := absf(wrapf(next-angle,-PI,PI))
 		angle = next
 		last_speed = change / maxf(get_process_delta_time(),0.016)
-		if active == "grind":
-			model.turn(minf(change,PI/2))
-			if model.grind >= 1.0:
-				drag = false
-				_say("Ground coffee is ready.")
-		elif not drip_rect.grow(16).has_point(event.position):
+		if not drip_rect.grow(16).has_point(event.position):
 			drag = false
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO,size),Color(0.13,0.20,0.15,0.61))
 	draw_texture_rect(TABLE,art_rect,false)
-	if active == "grind":
-		draw_rect(grinder_rect,Color("#f6e5bd"),false,1)
-	elif active == "drip":
+	if active == "drip":
 		draw_rect(drip_rect,Color("#f6e5bd"),false,1)
 	elif active == "kettle" or active == "lift":
 		draw_rect(kettle_rect,Color("#f6e5bd"),false,1)

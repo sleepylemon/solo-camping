@@ -150,8 +150,7 @@ func _open_coffee() -> void:
 		coffee_view.open()
 
 func _close_coffee() -> void:
-	coffee_view.drag = false
-	coffee_view.hide()
+	coffee_view.close()
 
 func _take_cup() -> void:
 	if not coffee.finished or not _hands_free():
@@ -372,7 +371,10 @@ func _walkable(p: Vector2i) -> bool:
 func _unhandled_input(event: InputEvent) -> void:
 	if is_instance_valid(coffee_view) and coffee_view.visible:
 		if event is InputEventKey and event.pressed and event.physical_keycode == KEY_ESCAPE:
-			_close_coffee()
+			if coffee_view.grinder_view.visible:
+				coffee_view.close_grinder()
+			else:
+				_close_coffee()
 		return
 	if trunk_open:
 		if event is InputEventKey and event.pressed and event.physical_keycode == KEY_ESCAPE:

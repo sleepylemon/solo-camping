@@ -57,7 +57,9 @@ scripts/campsite/
   equipment_art.gd                     # SUV open/closed and gear atlas
   camper_art.gd                        # character atlas, 8-direction idle/walk and seated pose
   coffee_system.gd                     # freeform pour-over state
-  coffee_view.gd                       # coffee close-up and gestures
+  coffee_view.gd                       # coffee tabletop and pour gestures
+  grinder_view.gd                      # top-down grinder overlay and angular drag
+  grinder_art.gd                       # original pixel-art hopper, bean and crank drawing
   trunk_view.gd                        # SUV close-up and item hotspots
   pixel_art.gd                         # pine/tent textures, fire/effects
 assets/
@@ -73,8 +75,9 @@ tests/
   seating_test.gd                      # chair/cup/stand/pack and collision
   responsive_test.gd                   # phone/tablet/desktop resize, hotspot gestures and UI bounds
   drag_test.gd                         # joystick movement, tap, collision and UI routing
+  grinder_test.gd                      # close-up input, bean visual depletion and brewing
 docs/wood-design.md                    # gameplay decisions and exact controls
-.github/workflows/web.yml              # import, all eight tests, export and optional Pages publish
+.github/workflows/web.yml              # import, all nine tests, export and optional Pages publish
 ```
 
 Keep rules and wood/equipment inventory mutations in `wood_system.gd` and
@@ -115,8 +118,9 @@ godot --headless --script res://tests/coffee_test.gd
 godot --headless --script res://tests/seating_test.gd
 godot --headless --script res://tests/responsive_test.gd
 godot --headless --script res://tests/drag_test.gd
+godot --headless --script res://tests/grinder_test.gd
 ```
-All eight headless tests passed on Godot 4.8 during the floating-joystick revision. Test coverage:
+All nine headless tests passed on Godot 4.8 during the grinder revision. Test coverage:
 projection, movement, tent/fire placement, light toggle, reachability,
 chop, stump/nav update, duplicate prevention, carry/drop, split, fuel, and camper atlas
 dimensions/direction/frame selection, SUV/gear ownership and placement, and map/road/shore connectivity.
@@ -221,3 +225,27 @@ publish_pages=true (or download the ordinary artifact).
   mouse event routing, continuous direction changes, stop/collision behavior,
   tap selection, HUD/modal ownership, focus cancellation and rotation. Run
   alongside existing tests. Real phone browser touch and feel still need manual QA.
+
+
+## Grinder mini game
+- Tap the tabletop grinder hotspot to open a dedicated full-screen top-down
+  view, `grinder_view.gd`, layered inside `coffee_view.gd`. Back/Done or
+  Escape returns to the tabletop; closing coffee hides both overlays.
+- Original procedural pixel art in `grinder_art.gd`: wooden body, metal
+  hopper, central shaft, rotating crank, knob, stable bean positions. Each
+  scoop is represented by eight illustrative beans. The art projects
+  `CoffeeSystem.remaining_beans_fraction()` into a diminishing bean count;
+  recipe dose (`beans`) remains unchanged for taste/ratio.
+- Hold anywhere in the active annulus and drag in either direction. Angular
+  movement drives the crank and existing model; three accumulated full turns
+  finish the grind regardless of scoop count (prototype tuning). No timer,
+  skill penalty, or physical extraction simulation. Reject center-crossing
+  jumps, empty grinder, and movement without a valid press. Release, focus
+  loss, canceled touch, or resizing stops the gesture without undoing progress.
+- Same coffee model survives closing/reopening/rotation. New brewing model
+  resets crank position. Heating continues while the grinder is open.
+- `grinder_test.gd` uses viewport-dispatched mouse events to test opening,
+  empty hopper, angle changes, depletion, reopen, rotate, completion and
+  handoff to existing filter preparation. Responsive suite also exercises
+  grinder geometry at eight screen sizes. Actual phone/browser feel and art
+  appearance still require manual visual QA.
