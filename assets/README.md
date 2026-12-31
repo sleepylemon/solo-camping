@@ -23,3 +23,12 @@ with `python tools/generate_forest_pack.py`, `python tools/generate_terrain.py`,
 [Uncle Camper day/night sprite preview](../docs/uncle-camper-preview.png).
 
 [SUV and gear preview](../docs/suv-equipment-preview.png).
+
+## Grinder mini game
+- `sprites/coffee/grinder/`: six original faded-pastel 1x PNGs (body 64×64,
+  beans 48×12 atlas, crank, hub, knob, cloth), generated with
+  `python tools/generate_grinder.py` using Pillow. The crank/knob are separate
+  from the empty hopper; bean layer shrinks according to coffee progress.
+- `audio/coffee/grinder_loop.wav` (1.74s) and `grinder_complete.wav` (0.50s):
+  original Sound-generated nonmusical Foley, edited as mono PCM16 24 kHz.
+  Loop pitch/volume are driven by accepted gestures in grinder_audio.gd.

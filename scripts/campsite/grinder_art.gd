@@ -1,62 +1,69 @@
 extends RefCounted
-## Original top-down pixel-art grinder, in a 128x128 logical art space.
-## Model progress controls visible beans; no gameplay state is owned here.
+## Original 1x pixel sprites in a 64x64 art space, nearest-neighbor scaled.
+## Pure presentation: recipe dose and grinding progress live in CoffeeSystem.
 const BEANS_PER_SCOOP := 8
-const C := Vector2(64,64)
+const KNOB_ORBIT := 0.80
+const BODY = preload("res://assets/sprites/coffee/grinder/body.png")
+const BEANS = preload("res://assets/sprites/coffee/grinder/beans.png")
+const CRANK = preload("res://assets/sprites/coffee/grinder/crank.png")
+const HUB = preload("res://assets/sprites/coffee/grinder/hub.png")
+const KNOB = preload("res://assets/sprites/coffee/grinder/knob.png")
+const CLOTH = preload("res://assets/sprites/coffee/grinder/cloth.png")
 
 static func bean_count(scoops: int, remaining: float) -> int:
 	return ceili(scoops * BEANS_PER_SCOOP * clampf(remaining,0,1))
 
-static func _disc(c: CanvasItem, center: Vector2, radius: float, color: String) -> void:
-	# Low-resolution stepped outline, deliberately without antialiasing.
-	for y in range(-int(radius),int(radius)+1,2):
-		var half := floorf(sqrt(maxf(0.0,radius*radius-y*y))/2.0)*2.0
-		c.draw_rect(Rect2(center+Vector2(-half,y),Vector2(half*2+2,2)),Color(color))
+static func _bean(c: CanvasItem, p: Vector2, variant: int, side: float) -> void:
+	c.draw_texture_rect_region(BEANS,Rect2(p-Vector2.ONE*side*0.5,Vector2.ONE*side),
+		Rect2((variant%4)*12,0,12,12))
 
-static func _bean(c: CanvasItem, p: Vector2, variant: int) -> void:
-	var brown := ["#78452d","#945637","#a9663e"][variant%3] as String
-	c.draw_rect(Rect2(p+Vector2(-3,-4),Vector2(6,8)),Color("#39291e"))
-	c.draw_rect(Rect2(p+Vector2(-4,-2),Vector2(8,4)),Color("#39291e"))
-	c.draw_rect(Rect2(p+Vector2(-2,-3),Vector2(4,6)),Color(brown))
-	c.draw_rect(Rect2(p+Vector2(-3,-2),Vector2(6,3)),Color(brown))
-	c.draw_rect(Rect2(p+Vector2(-2,-2),Vector2(2,2)),Color("#d18a53"))
-	c.draw_rect(Rect2(p+Vector2(0,-2),Vector2(1,3)),Color("#513222"))
-	c.draw_rect(Rect2(p+Vector2(1,1),Vector2(1,2)),Color("#513222"))
+static func draw_table(c: CanvasItem, view_size: Vector2) -> void:
+	# Wide pale-oat wooden planks with sparse stepped grain, rather than a
+	# noisy repeating texture. Decoration stays in screen space.
+	c.draw_rect(Rect2(Vector2.ZERO,view_size),Color("#f3dfc8"))
+	var px := maxf(1.0,roundf(minf(view_size.x,view_size.y)/96.0))
+	var plank := px*25.0
+	var y := px*16.0
+	var row := 0
+	while y < view_size.y:
+		c.draw_rect(Rect2(0,y,view_size.x,px*2),Color("#dabda6"))
+		c.draw_rect(Rect2(0,y+px*2,view_size.x,px),Color("#f9e8d2"))
+		var x := px*(5.0 if row%2==0 else 21.0)
+		c.draw_rect(Rect2(x,y+px*6,px*7,px),Color("#e5c9b2"))
+		x = view_size.x-px*15
+		c.draw_rect(Rect2(x,y+px*14,px*5,px),Color("#e5cab3"))
+		y += plank
+		row += 1
+	var cloth_side := px*30.0
+	c.draw_texture_rect(CLOTH,Rect2(Vector2(view_size.x-cloth_side,0),Vector2.ONE*cloth_side),false)
+	# Two decorative beans near the lower left; they are not recipe inventory.
+	if view_size.y > view_size.x:
+		var p := Vector2(px*8,view_size.y-px*41)
+		_bean(c,p,1,px*8)
+		_bean(c,p+Vector2(px*7,px*6),3,px*8)
 
 static func draw(c: CanvasItem, center: Vector2, radius: float, scoops: int, remaining: float, crank_angle: float) -> void:
-	c.draw_set_transform(center-Vector2.ONE*radius,0,Vector2.ONE*(radius/64.0))
-	# Warm wood case, brushed metal rim and recessed open hopper.
-	_disc(c,C+Vector2(3,5),60,"#19261e")
-	_disc(c,C,60,"#433827")
-	_disc(c,C,57,"#bd8b54")
-	_disc(c,C,54,"#9d6d43")
-	for i in range(5):
-		var y := 22+i*20
-		for x in [15,104]:
-			c.draw_rect(Rect2(x,y,8,2),Color("#d8a668"))
-	_disc(c,C,48,"#483e32")
-	_disc(c,C,46,"#c2c0a5")
-	_disc(c,C,43,"#777b6d")
-	_disc(c,C,39,"#514b3d")
-	_disc(c,C,35,"#655a45")
-	# Fixed seed-like spiral: bean locations stay stable as beans disappear.
+	# Layer 1 — body, metal lip and empty hopper. Transparent corners.
+	c.draw_texture_rect(BODY,Rect2(center-Vector2.ONE*radius,Vector2.ONE*radius*2.0),false)
+	var unit := radius/32.0
+
+	# Layer 2 — stable spiral arrangement. Use smaller illustrative beans
+	# for larger doses. Rendering only consumes the fraction, never the dose.
 	var total := scoops*BEANS_PER_SCOOP
 	var count := bean_count(scoops,remaining)
+	var bean_side := clampf(12.0-1.5*scoops,6.0,10.0)*unit
 	for i in count:
 		var idx := (i*13)%maxi(total,1)
 		var theta := idx*2.39996323
-		var distance := 7.0+26.0*sqrt((idx+0.5)/maxf(total,1.0))
-		_bean(c,(C+Vector2.from_angle(theta)*distance).round(),idx)
-	# Central burr/shaft, crank arm and wooden knob follow angular input.
-	_disc(c,C,11,"#393d34")
-	_disc(c,C,8,"#a8ad97")
-	_disc(c,C,5,"#ddd6b6")
-	var tip := (C+Vector2.from_angle(crank_angle)*51.0).round()
-	c.draw_line(C+Vector2(2,3),tip+Vector2(2,3),Color("#272e28"),9)
-	c.draw_line(C,tip,Color("#575f55"),8)
-	c.draw_line(C-Vector2(1,1),tip-Vector2(1,1),Color("#aeb6a0"),4)
-	_disc(c,tip+Vector2(1,2),10,"#3e3124")
-	_disc(c,tip,9,"#91603d")
-	_disc(c,tip,6,"#c8935a")
-	c.draw_rect(Rect2(tip-Vector2(4,4),Vector2(5,2)),Color("#efd09a"))
+		var distance := 7.5+6.0*sqrt((idx+0.5)/maxf(total,1.0))
+		var p := center+(Vector2.from_angle(theta)*distance).round()*unit
+		_bean(c,p,idx,bean_side)
+
+	# Layer 3 — a rotating metal arm on its true center pivot. The knob
+	# stays upright so it remains a large clear finger target from any angle.
+	c.draw_set_transform(center,crank_angle,Vector2.ONE*unit)
+	c.draw_texture_rect(CRANK,Rect2(-4,-4.5,32,9),false)
 	c.draw_set_transform(Vector2.ZERO)
+	c.draw_texture_rect(HUB,Rect2(center-Vector2.ONE*8.0*unit,Vector2.ONE*16.0*unit),false)
+	var tip := center+Vector2.from_angle(crank_angle)*(radius*KNOB_ORBIT)
+	c.draw_texture_rect(KNOB,Rect2(tip-Vector2.ONE*7.0*unit,Vector2.ONE*14.0*unit),false)

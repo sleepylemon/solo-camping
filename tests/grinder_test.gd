@@ -32,10 +32,12 @@ func move(p: Vector2) -> void:
 func turn(g: Control, revolutions: int, direction: float = 1.0) -> void:
 	var r: float = g.radius*0.8
 	var c: Vector2 = g.center
-	button(c+Vector2(r,0),true)
+	var initial: float = g.crank_angle
+	var start := c+Vector2.from_angle(initial)*r
+	button(start,true)
 	for i in range(1,24*revolutions+1):
-		move(c+Vector2.from_angle(direction*i*TAU/24)*r)
-	button(c+Vector2(r,0),false)
+		move(c+Vector2.from_angle(initial+direction*i*TAU/24)*r)
+	button(start,false)
 
 func _run() -> void:
 	var scene = load("res://scenes/campsite/first_campsite.tscn").instantiate()
@@ -48,11 +50,11 @@ func _run() -> void:
 	var g: Control = coffee.grinder_view
 	var model = scene.coffee
 	tap(coffee.grinder_rect.get_center())
-	check(g.visible and coffee.visible, "Tap opens dedicated grinder using viewport dispatch.")
+	check(g.visible and coffee.visible and not coffee.grinder_button.visible and not coffee.close_button.visible, "Tap opens dedicated grinder and hides tabletop controls using viewport dispatch.")
 	turn(g,1)
 	check(model.grind==0 and model.remaining_beans_fraction()==0, "Empty grinder cannot grind.")
 	tap(g.back_button.get_global_rect().get_center())
-	check(not g.visible and coffee.visible,"Back returns to tabletop.")
+	check(not g.visible and coffee.visible and coffee.grinder_button.visible,"Back returns to tabletop.")
 	tap(coffee.beans_rect.get_center())
 	tap(coffee.beans_rect.get_center())
 	check(model.beans==2,"Bean tin still loads beans.")
@@ -62,11 +64,16 @@ func _run() -> void:
 	# A press or center-crossing jump must not produce progress.
 	var c: Vector2=g.center
 	var r: float=g.radius*0.8
-	button(c+Vector2(r,0),true)
+	var at := Vector2.from_angle(float(g.crank_angle))*r
+	button(c+at,true)
 	move(c)
-	move(c-Vector2(r,0))
-	button(c-Vector2(r,0),false)
+	move(c-at)
+	button(c-at,false)
 	check(model.grind==0,"Tap or center-crossing does not grind.")
+	button(c-at,true)
+	move(c+Vector2.from_angle(float(g.crank_angle)+0.2)*r)
+	button(c+at,false)
+	check(model.grind==0,"Dragging the hopper rather than the knob does not grind.")
 	turn(g,1)
 	check(is_equal_approx(model.grind,1.0/3.0),"One physical rotation earns one third.")
 	var remaining: int=GrinderArt.bean_count(model.beans,model.remaining_beans_fraction())
@@ -76,8 +83,8 @@ func _run() -> void:
 	tap(g.back_button.get_global_rect().get_center())
 	tap(coffee.grinder_rect.get_center())
 	check(is_equal_approx(model.grind,progress) and is_equal_approx(g.crank_angle,angle),"Reopen keeps grind and crank position.")
-	button(g.center+Vector2(r,0),true)
-	move(g.center+Vector2.from_angle(0.3)*r)
+	button(g.center+Vector2.from_angle(float(g.crank_angle))*r,true)
+	move(g.center+Vector2.from_angle(float(g.crank_angle)+0.3)*r)
 	progress=model.grind
 	root.size=Vector2i(844,390)
 	await process_frame
@@ -102,4 +109,7 @@ func _run() -> void:
 	for error in errors:
 		push_error(error)
 	print("Grinder test: ","PASS" if errors.is_empty() else "FAIL")
+	scene.queue_free()
+	await process_frame
+	await create_timer(0.16).timeout
 	quit(0 if errors.is_empty() else 1)

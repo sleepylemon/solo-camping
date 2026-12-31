@@ -61,17 +61,18 @@ Place the camp table first, then carry the coffee box from the SUV and select
 the table, R to mount it. Tap the table when within reach to open the four-tool
 close-up (R also opens); close it to return to camp. Tap the tin to add scoops,
 fill the kettle in 100 ml increments and heat it. Tap the grinder to open its
-top-down mini game; hold and rotate the handle in either direction. Visible
+top-down mini game; hold the visible knob and rotate the handle in either direction. Visible
 beans gradually disappear over three full turns; return to the tabletop when
-ready. Closing or rotating the view preserves progress.
+ready. Closing or rotating the view preserves progress. Grinding Foley plays
+only with accepted motion; faster turns raise the speed and volume gently.
 Tap the dripper to prepare, rinse and load the filter when ready. Drag the hot
 kettle to the dripper or circle directly over the dripper to pour. The first
 30 ml pauses for a four-second bloom. Finish the pour, wait for draining, then
 tap the cup to carry it. R on empty ground sips. Close the view and Q on the
 selected table to pack the box. No score, time limit or failure. Timing and
 ratio are simplified for interaction testing, not a real coffee recipe.
-The close-up art is a static prototype with hotspot and state overlays;
-individual animated item sprites are future work.
+The tabletop close-up is a static prototype with mapped hotspots; the
+grinder now has its own layered pixel sprites and rotating crank.
 
 ### Rest by the lake
 Unpack and place a chair. Select it, approach, and press R to sit with empty
@@ -103,6 +104,8 @@ godot --headless --script res://tests/seating_test.gd
 godot --headless --script res://tests/responsive_test.gd
 godot --headless --script res://tests/drag_test.gd
 godot --headless --script res://tests/grinder_test.gd
+godot --headless --script res://tests/grinder_input_test.gd
+godot --headless --script res://tests/grinder_audio_test.gd
 ```
 
 ## Web export
@@ -119,10 +122,12 @@ Serve the entire build/web folder over HTTP(S); do not open index.html directly.
 The Web preset uses Compatibility rendering and single-threaded WebAssembly.
 
 The Web build workflow runs on pushes and PRs. Download its web artifact from Actions.
-To publish, enable Settings > Pages > GitHub Actions (your plan and repository
-visibility must support Pages), then run the Web build workflow on main with
-publish_pages checked. No repository visibility is changed by this project.
+With Settings > Pages > GitHub Actions enabled, tested main pushes now publish
+automatically. Manual Web build on main with publish_pages checked is also
+supported. The deployed version.json identifies the commit, and the executable
+assets are versioned to avoid reusing a previous game cache. No repository
+visibility is changed by this project.
 
 ## Design
 
-See [game-design.md](docs/game-design.md) and the [asset catalogue](assets/README.md). Art, controls and lighting are proof-of-concept. Carried wood and piles persist for the current session only. No disk save, weather or sound yet.
+See [game-design.md](docs/game-design.md) and the [asset catalogue](assets/README.md). Art, controls and lighting are proof-of-concept. Carried wood and piles persist for the current session only. No disk save or weather yet. The grinder has motion-driven sound effects.

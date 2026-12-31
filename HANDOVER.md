@@ -59,7 +59,9 @@ scripts/campsite/
   coffee_system.gd                     # freeform pour-over state
   coffee_view.gd                       # coffee tabletop and pour gestures
   grinder_view.gd                      # top-down grinder overlay and angular drag
-  grinder_art.gd                       # original pixel-art hopper, bean and crank drawing
+  grinder_art.gd                       # independent pale pixel sprites, tabletop and bean depletion
+  grinder_input.gd                     # pure knob hit test and angular motion
+  grinder_audio.gd                     # movement-driven Foley playback
   trunk_view.gd                        # SUV close-up and item hotspots
   pixel_art.gd                         # pine/tent textures, fire/effects
 assets/
@@ -76,8 +78,10 @@ tests/
   responsive_test.gd                   # phone/tablet/desktop resize, hotspot gestures and UI bounds
   drag_test.gd                         # joystick movement, tap, collision and UI routing
   grinder_test.gd                      # close-up input, bean visual depletion and brewing
+  grinder_input_test.gd                # pure gesture validation
+  grinder_audio_test.gd                # motion audio lifecycle and resource validation
 docs/wood-design.md                    # gameplay decisions and exact controls
-.github/workflows/web.yml              # import, all nine tests, export and optional Pages publish
+.github/workflows/web.yml              # import, all eleven tests, export and optional Pages publish
 ```
 
 Keep rules and wood/equipment inventory mutations in `wood_system.gd` and
@@ -119,15 +123,16 @@ godot --headless --script res://tests/seating_test.gd
 godot --headless --script res://tests/responsive_test.gd
 godot --headless --script res://tests/drag_test.gd
 godot --headless --script res://tests/grinder_test.gd
+godot --headless --script res://tests/grinder_input_test.gd
+godot --headless --script res://tests/grinder_audio_test.gd
 ```
-All nine headless tests passed on Godot 4.8 during the grinder revision. Test coverage:
+All eleven headless tests passed on Godot 4.8 during the faded-pastel grinder revision. Test coverage:
 projection, movement, tent/fire placement, light toggle, reachability,
 chop, stump/nav update, duplicate prevention, carry/drop, split, fuel, and camper atlas
 dimensions/direction/frame selection, SUV/gear ownership and placement, and map/road/shore connectivity.
 Headless tests cannot verify appearance or browser/touch usability. Manually
 play in Godot and test web/iPad. CI uses matching export templates.
-To publish Web, Pages must be enabled; manually run Web build with
-publish_pages=true (or download the ordinary artifact).
+Pages must be enabled. Web build now publishes tested pushes to main automatically; manual Web build with publish_pages=true is still available. PRs build without publishing. The game executable names include the commit prefix; version.json identifies the deployed commit.
 
 ## Known limitations / next steps
 - SUV is parked only, no driving or travel system. Gear trunk has five reusable unique
@@ -163,7 +168,7 @@ publish_pages=true (or download the ordinary artifact).
   independent sprites, more animation and audio need additional work.
 - Test `tests/coffee_test.gd` checks prerequisites, parallel preparation,
   bloom, volume, drain, physical box transport, cup pickup and packing.
-- Deployment remains manual via Web build / publish_pages on main.
+- Deployment is now automatic on tested pushes to main; manual Web build remains available.
 
 
 ## Seating and sipping
@@ -231,12 +236,12 @@ publish_pages=true (or download the ordinary artifact).
 - Tap the tabletop grinder hotspot to open a dedicated full-screen top-down
   view, `grinder_view.gd`, layered inside `coffee_view.gd`. Back/Done or
   Escape returns to the tabletop; closing coffee hides both overlays.
-- Original procedural pixel art in `grinder_art.gd`: wooden body, metal
+- Original separate pixel sprites drawn by `grinder_art.gd`: wooden body, metal
   hopper, central shaft, rotating crank, knob, stable bean positions. Each
   scoop is represented by eight illustrative beans. The art projects
   `CoffeeSystem.remaining_beans_fraction()` into a diminishing bean count;
   recipe dose (`beans`) remains unchanged for taste/ratio.
-- Hold anywhere in the active annulus and drag in either direction. Angular
+- Hold the visible crank knob and drag in either direction within the active annulus. Angular
   movement drives the crank and existing model; three accumulated full turns
   finish the grind regardless of scoop count (prototype tuning). No timer,
   skill penalty, or physical extraction simulation. Reject center-crossing
@@ -249,3 +254,27 @@ publish_pages=true (or download the ordinary artifact).
   handoff to existing filter preparation. Responsive suite also exercises
   grinder geometry at eight screen sizes. Actual phone/browser feel and art
   appearance still require manual visual QA.
+
+
+## Approved grinder polish — faded pastel pixel art and Foley
+- Approved mockup: pale oatmeal timber, dusty rose-brown housing, cream rim,
+  soft sage UI; nearest-neighbor chunky pixels. Original deterministic
+  `tools/generate_grinder.py` authors six individual PNGs in
+  `assets/sprites/coffee/grinder/`: body, bean atlas, crank, hub, knob, cloth.
+  No text baked into art; `grinder_art.gd` layers around center pivot and
+  renders the stable remaining-bean count. Knob orbit is 80% of art radius.
+- Grinder hotspot has a real GUI button, and entering the full-screen
+  mini game hides all tabletop controls. Closing restores them. No grinding
+  action exists on tabletop. The actual knob must be held to begin a drag.
+- `grinder_input.gd` is a pure signed-angle gesture, validates the knob
+  hitbox, rejects center crossing/teleport and reanchors without credit.
+  View handles pointer ownership, responsive layout, progress and routing.
+- `grinder_audio.gd` is a separate movement-driven player: accepted angular
+  deltas control pitch/volume; a 120ms inactivity timeout stops the loop.
+  Release stops grinding; completion plays a short separate cue. Closing,
+  resizing or focus loss silences both. Original nonmusical Foley assets are
+  under `assets/audio/coffee/`; no soundtrack. Original Sound-generated Foley edited into a 1.74s loop and 0.50s completion cue, mono PCM16 at 24 kHz. Real browser audio listening/feel still needs QA.
+- Web build publishes main after regression tests. Build writes version.json
+  and uses a commit-prefixed .pck/.wasm/.js so mixed cached builds are avoided.
+  Verify the live version.json before diagnosing a stale game, and test the
+  live Pages site on actual mobile. A queued workflow is not a verified deploy.

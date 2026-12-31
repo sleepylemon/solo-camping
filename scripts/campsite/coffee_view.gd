@@ -3,6 +3,7 @@ extends Control
 const Responsive = preload("res://scripts/campsite/responsive_layout.gd")
 const GrinderView = preload("res://scripts/campsite/grinder_view.gd")
 var grinder_view: Control
+var grinder_button: Button
 const TABLE = preload("res://assets/sprites/coffee/table.png")
 var model
 var exit_action: Callable
@@ -50,6 +51,21 @@ func build(m, on_exit: Callable, on_take: Callable) -> void:
 	heat_button = _button("Heat water",_heat)
 	finish_button = _button("Finish pour",_finish)
 	take_button = _button("Take cup",_take)
+	# A real GUI button owns tap/release over the grinder, rather than
+	# using its old tabletop rotation action. The full-screen view owns motion.
+	grinder_button = Button.new()
+	grinder_button.flat = true
+	grinder_button.focus_mode = Control.FOCUS_NONE
+	grinder_button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	grinder_button.tooltip_text = "Open hand grinder"
+	var overlay := StyleBoxFlat.new()
+	overlay.bg_color = Color(1,1,1,0.0)
+	overlay.border_color = Color("#f6e5bd")
+	overlay.set_border_width_all(1)
+	grinder_button.add_theme_stylebox_override("hover",overlay)
+	grinder_button.add_theme_stylebox_override("pressed",overlay)
+	grinder_button.pressed.connect(open_grinder)
+	add_child(grinder_button)
 	grinder_view = GrinderView.new()
 	add_child(grinder_view)
 	grinder_view.build(close_grinder)
@@ -87,7 +103,7 @@ func apply_layout(view: Vector2,portrait: bool) -> void:
 	drag = false # do not pour or grind using a stale coordinate after rotation
 	active = ""
 	last_speed = 0.0
-	heading.visible = tall
+	heading.visible = tall and not grinder_view.visible
 	if tall:
 		art_rect = Responsive.portrait_art(view)
 		_rect(heading,Vector2(18,22),Vector2(view.x-112,32))
@@ -113,6 +129,7 @@ func apply_layout(view: Vector2,portrait: bool) -> void:
 		_rect(finish_button,origin+Vector2(311,310),Vector2(105,46))
 		_rect(take_button,origin+Vector2(421,310),Vector2(90,46))
 	grinder_rect = Responsive.map_rect(GRINDER,PANEL,art_rect)
+	_rect(grinder_button,grinder_rect.position,grinder_rect.size)
 	drip_rect = Responsive.map_rect(DRIP,PANEL,art_rect)
 	kettle_rect = Responsive.map_rect(KETTLE,PANEL,art_rect)
 	beans_rect = Responsive.map_rect(BEANS,PANEL,art_rect)
@@ -121,6 +138,7 @@ func apply_layout(view: Vector2,portrait: bool) -> void:
 
 func open() -> void:
 	grinder_view.close()
+	_show_table_controls(true)
 	active = ""
 	drag = false
 	show()
@@ -131,8 +149,22 @@ func close() -> void:
 	grinder_view.close()
 	hide()
 
+func _show_table_controls(shown: bool) -> void:
+	for control in [close_button,hint,info,fill_button,heat_button,finish_button,take_button,grinder_button]:
+		control.visible = shown
+	heading.visible = shown and tall
+
+func open_grinder() -> void:
+	active = ""
+	drag = false
+	_show_table_controls(false)
+	grinder_view.open(model)
+	queue_redraw()
+
 func close_grinder() -> void:
 	grinder_view.close()
+	_show_table_controls(true)
+	queue_redraw()
 	active = ""
 	_say("Ground coffee is ready." if model.grind >= 1.0 else "Take your time. You can return to grinding.")
 
@@ -178,6 +210,9 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 func _gui_input(event: InputEvent) -> void:
+	if grinder_view.visible:
+		accept_event()
+		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		accept_event()
 		if not event.pressed:
@@ -187,9 +222,7 @@ func _gui_input(event: InputEvent) -> void:
 		if beans_rect.has_point(p):
 			_say("One scoop." if model.scoop() else "There are enough beans.")
 		elif grinder_rect.has_point(p):
-			active = ""
-			drag = false
-			grinder_view.open(model)
+			open_grinder()
 		elif kettle_rect.has_point(p):
 			active = "lift" if model.heat >= 1 and model.grounds and not model.finished else "kettle"
 			drag = active == "lift"
@@ -225,6 +258,8 @@ func _gui_input(event: InputEvent) -> void:
 			drag = false
 
 func _draw() -> void:
+	if is_instance_valid(grinder_view) and grinder_view.visible:
+		return
 	draw_rect(Rect2(Vector2.ZERO,size),Color(0.13,0.20,0.15,0.61))
 	draw_texture_rect(TABLE,art_rect,false)
 	if active == "drip":

@@ -1,7 +1,12 @@
 extends Control
-## Dedicated grinder close-up. Mouse emulation also handles touch input.
-const Responsive = preload("res://scripts/campsite/responsive_layout.gd")
+## Top-down grinder UI. CoffeeSystem owns progress; input and audio are separate.
 const GrinderArt = preload("res://scripts/campsite/grinder_art.gd")
+const GrinderInput = preload("res://scripts/campsite/grinder_input.gd")
+const GrinderAudio = preload("res://scripts/campsite/grinder_audio.gd")
+const INK := Color("#6e554b")
+const SAGE := Color("#91a18a")
+const CREAM := Color("#fff2dc")
+const HONEY := Color("#e8c68e")
 var model
 var back_action: Callable
 var back_button: Button
@@ -9,38 +14,56 @@ var title_label: Label
 var status: Label
 var instruction: Label
 var progress_rect := Rect2()
+var panel_rect := Rect2()
 var art_rect := Rect2()
 var center := Vector2.ZERO
 var radius := 100.0
-var dragging := false
-var anchored := false
-var previous_angle := 0.0
-var crank_angle := -PI/2.0
+var gesture := GrinderInput.new()
+var sound: Node
+var dragging: bool:
+	get: return gesture.active
+var crank_angle := -PI/4.0
+var last_motion_usec := 0
 
 func build(on_back: Callable) -> void:
 	back_action = on_back
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	title_label = _label("Hand grinder",24)
-	status = _label("",17)
-	instruction = _label("",14)
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	title_label = _label("Hand grinder",22,INK)
+	status = _label("",20,CREAM)
+	instruction = _label("",14,CREAM)
 	instruction.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	back_button = Button.new()
-	back_button.text = "Back to coffee"
-	Responsive.style_button(back_button,true)
-	back_button.add_theme_font_size_override("font_size",16)
+	back_button.text = "← Coffee table"
+	back_button.clip_text = true
+	back_button.focus_mode = Control.FOCUS_NONE
+	back_button.add_theme_font_size_override("font_size",14)
+	for style in ["normal","hover","pressed","focus"]:
+		var bg := SAGE.lightened(0.1) if style == "hover" else SAGE
+		var box := StyleBoxFlat.new()
+		box.bg_color = bg
+		box.border_color = INK
+		box.set_border_width_all(3)
+		box.set_corner_radius_all(2)
+		back_button.add_theme_stylebox_override(style,box)
+	for color_name in ["font_color","font_hover_color","font_pressed_color","font_focus_color"]:
+		back_button.add_theme_color_override(color_name,CREAM)
 	back_button.pressed.connect(back_action)
 	add_child(back_button)
-	get_window().focus_exited.connect(cancel_drag)
+	sound = GrinderAudio.new()
+	add_child(sound)
+	get_window().focus_exited.connect(_cancel_all_audio)
 	hide()
 
-func _label(value: String, font_size: int) -> Label:
+func _label(value: String, font_size: int, color: Color) -> Label:
 	var l := Label.new()
 	l.text = value
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	l.add_theme_font_size_override("font_size",font_size)
-	l.add_theme_color_override("font_color",Responsive.TEXT)
+	l.add_theme_color_override("font_color",color)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.clip_text = true
 	add_child(l)
 	return l
 
@@ -50,59 +73,73 @@ func _place(c: Control, r: Rect2) -> void:
 
 func apply_layout(view: Vector2, tall: bool) -> void:
 	size = view
-	cancel_drag()
+	_cancel_all_audio()
+	_place(back_button,Rect2(14,14,132,46))
+	_place(title_label,Rect2(150,14,view.x-164,46) if tall else Rect2(view.x/2-110,14,220,46))
 	var side: float
-	var panel: Rect2
 	if tall:
-		side = minf(320.0,minf(view.x-44.0,view.y-248.0))
-		center = Vector2(view.x*0.5,view.y*0.43).round()
-		panel = Rect2(28,center.y+side*0.5+16,view.x-56,176)
-		_place(title_label,Rect2(18,center.y-side*0.5-64,view.x-36,42))
+		var top := 76.0
+		panel_rect = Rect2(16,view.y-152,view.x-32,136)
+		var available := panel_rect.position.y-top-12.0
+		side = minf(view.x-18.0,available)
+		center = Vector2(view.x/2,top+available/2).round()
 	else:
-		side = minf(270.0,view.y-60.0)
-		center = Vector2(view.x*0.5-136,view.y*0.5).round()
-		panel = Rect2(view.x*0.5+22,view.y*0.5-67,view.x*0.5-48,176)
-		_place(title_label,Rect2(panel.position.x,panel.position.y-54,panel.size.x,42))
-	radius = side*0.5
+		var column := view.x*0.55
+		side = minf(column-16,view.y-78)
+		center = Vector2(column/2,64+(view.y-64)/2).round()
+		panel_rect = Rect2(column+8,view.y/2-48,view.x-column-24,136)
+	radius = side/2.0
 	art_rect = Rect2(center-Vector2.ONE*radius,Vector2.ONE*side)
-	_place(status,Rect2(panel.position,Vector2(panel.size.x,30)))
-	progress_rect = Rect2(panel.position+Vector2(6,38),Vector2(panel.size.x-12,12))
-	_place(instruction,Rect2(panel.position+Vector2(0,58),Vector2(panel.size.x,56)))
-	_place(back_button,Rect2(panel.position+Vector2(0,122),Vector2(panel.size.x,48)))
+	_place(status,Rect2(panel_rect.position+Vector2(8,8),Vector2(panel_rect.size.x-16,30)))
+	progress_rect = Rect2(panel_rect.position+Vector2(16,47),Vector2(panel_rect.size.x-32,18))
+	_place(instruction,Rect2(panel_rect.position+Vector2(10,72),Vector2(panel_rect.size.x-20,54)))
 	queue_redraw()
 
 func open(m) -> void:
 	if model != m:
-		crank_angle = -PI/2.0
+		crank_angle = -PI/4.0
 	model = m
 	cancel_drag()
 	show()
 	_refresh()
 
 func close() -> void:
-	cancel_drag()
+	_cancel_all_audio()
 	hide()
 
+func _cancel_all_audio() -> void:
+	cancel_drag()
+	if is_instance_valid(sound):
+		sound.stop_all()
+
 func cancel_drag() -> void:
-	dragging = false
-	anchored = false
+	gesture.cancel()
+	last_motion_usec = 0
+	if is_instance_valid(sound):
+		sound.stop()
 
 func _refresh() -> void:
 	if model == null:
 		return
 	var finished: bool = model.grind >= 1
-	status.text = "Ground coffee ready" if finished else "%d%% ground  •  %d scoops loaded" % [roundi(model.grind*100),model.beans]
-	instruction.text = "Return to the dripper to use your grounds." if finished else ("Add beans at the coffee table first." if model.beans == 0 else "Hold the handle and move your finger in a circle.")
-	back_button.text = "Done — back to coffee" if finished else "Back to coffee"
+	status.text = "Ground coffee ready" if finished else "%d%% ground" % roundi(model.grind*100)
+	instruction.text = "Back to coffee table for the dripper." if finished else ("Add beans at the coffee table first." if model.beans == 0 else "Hold and turn the handle")
 	queue_redraw()
 
-func _in_ring(p: Vector2) -> bool:
-	var distance := p.distance_to(center)
-	return distance >= radius*0.24 and distance <= radius*1.18
-
 func _input(event: InputEvent) -> void:
-	if is_visible_in_tree() and event is InputEventScreenTouch and event.canceled:
+	if not is_visible_in_tree():
+		return
+	if event is InputEventScreenTouch and event.canceled:
 		cancel_drag()
+	# Own pointer motion/release once the knob is held, even above other UI.
+	if not gesture.active:
+		return
+	if event is InputEventMouseMotion:
+		_rotate(event.position)
+		get_viewport().set_input_as_handled()
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
+		cancel_drag()
+		get_viewport().set_input_as_handled()
 
 func _gui_input(event: InputEvent) -> void:
 	if model == null:
@@ -112,32 +149,44 @@ func _gui_input(event: InputEvent) -> void:
 		if not event.pressed:
 			cancel_drag()
 			return
-		dragging = model.beans > 0 and model.grind < 1.0 and _in_ring(event.position)
-		anchored = dragging
-		previous_angle = (event.position-center).angle()
-	elif event is InputEventMouseMotion and dragging:
+		if model.beans > 0 and model.grind < 1.0 and gesture.begin(event.position,center,radius,crank_angle):
+			last_motion_usec = Time.get_ticks_usec()
+	elif event is InputEventMouseMotion and gesture.active:
+		# Also supports direct scene tests; real owned movement is consumed in _input.
 		accept_event()
-		if not _in_ring(event.position):
-			anchored = false
-			return
-		var next: float = (event.position-center).angle()
-		var delta := wrapf(next-previous_angle,-PI,PI)
-		previous_angle = next
-		# Ignore center crossings and teleport-like jumps. Re-anchor without credit.
-		if not anchored or absf(delta)>PI/2.0:
-			anchored = true
-			return
-		if absf(delta)>0.0001 and model.turn(absf(delta)):
-			crank_angle = wrapf(crank_angle+delta,-PI,PI)
-			_refresh()
-			if model.grind >= 1.0:
-				cancel_drag()
+		_rotate(event.position)
+
+func _rotate(pointer: Vector2) -> void:
+	var d := gesture.update(pointer,center,radius)
+	if absf(d) < 0.0001:
+		return
+	var now := Time.get_ticks_usec()
+	var elapsed := clampf(float(now-last_motion_usec)/1000000.0,0.008,0.25)
+	last_motion_usec = now
+	if model.turn(absf(d)):
+		crank_angle = wrapf(crank_angle+d,-PI,PI)
+		sound.motion(d,elapsed)
+		_refresh()
+		if model.grind >= 1.0:
+			cancel_drag()
+			sound.complete()
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO,size),Color("#1e3028"))
-	# Subtle tabletop inset and contrasting warm wooden grinder.
-	draw_style_box(Responsive.panel(Color("#293c31"),Color("#526b50"),14),art_rect.grow(10))
+	GrinderArt.draw_table(self,size)
 	if model != null:
 		GrinderArt.draw(self,center,radius,model.beans,model.remaining_beans_fraction(),crank_angle)
-		draw_rect(progress_rect,Color("#42564a"))
-		draw_rect(Rect2(progress_rect.position,Vector2(progress_rect.size.x*model.grind,progress_rect.size.y)),Responsive.GOLD)
+		# A short dotted direction cue only before the first turn.
+		if model.beans > 0 and model.grind == 0 and not dragging:
+			for i in range(8):
+				var a := crank_angle-0.82+i*0.085
+				var p := (center+Vector2.from_angle(a)*radius*0.91).round()
+				draw_rect(Rect2(p-Vector2(2,2),Vector2(4,4)),CREAM)
+	draw_rect(panel_rect,INK)
+	draw_rect(panel_rect.grow(-4),SAGE)
+	draw_rect(progress_rect.grow(3),CREAM)
+	draw_rect(progress_rect,INK)
+	var progress: float = model.grind if model != null else 0.0
+	var cell_w := progress_rect.size.x/20.0
+	for i in 20:
+		var fill := HONEY if i<roundi(progress*20.0) else Color("#b6bba2")
+		draw_rect(Rect2(progress_rect.position+Vector2(i*cell_w+2,2),Vector2(cell_w-4,progress_rect.size.y-4)),fill)

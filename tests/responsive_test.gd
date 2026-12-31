@@ -81,16 +81,18 @@ func _run() -> void:
 		click(coffee,coffee.grinder_rect.get_center())
 		var grinder: Control = coffee.grinder_view
 		check(grinder.visible and inside(grinder.art_rect,view) and inside(grinder.back_button.get_rect(),view),"Grinder close-up fits "+tag)
+		check(inside(grinder.panel_rect,view) and not grinder.panel_rect.intersects(grinder.art_rect) and not grinder.title_label.get_rect().intersects(grinder.back_button.get_rect()),"Grinder controls fit without overlap "+tag)
 		var center: Vector2 = grinder.center
 		var r: float = grinder.radius*0.8
 		var event := InputEventMouseButton.new()
 		event.button_index=MOUSE_BUTTON_LEFT
 		event.pressed=true
-		event.position=center+Vector2(r,0)
+		var initial: float = grinder.crank_angle
+		event.position=center+Vector2.from_angle(initial)*r
 		grinder._gui_input(event)
 		for i in range(1,12):
 			var m := InputEventMouseMotion.new()
-			m.position=center+Vector2.from_angle(i*PI/6.0)*r
+			m.position=center+Vector2.from_angle(initial+i*PI/6.0)*r
 			grinder._gui_input(m)
 		check(model.grind>0.0,"Circular grinder gesture works "+tag)
 		coffee.apply_layout(view,tall)
@@ -130,4 +132,7 @@ func _run() -> void:
 	for error in errors:
 		push_error(error)
 	print("Responsive test: ","PASS" if errors.is_empty() else "FAIL")
+	s.queue_free()
+	await process_frame
+	await create_timer(0.16).timeout
 	quit(0 if errors.is_empty() else 1)

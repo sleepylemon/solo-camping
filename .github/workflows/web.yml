@@ -11,6 +11,10 @@ on:
         type: boolean
         default: false
 
+concurrency:
+  group: web-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -48,23 +52,32 @@ jobs:
           godot --headless --script res://tests/responsive_test.gd
           godot --headless --script res://tests/drag_test.gd
           godot --headless --script res://tests/grinder_test.gd
+          godot --headless --script res://tests/grinder_input_test.gd
+          godot --headless --script res://tests/grinder_audio_test.gd
       - name: Export Web
         run: |
           mkdir -p build/web
-          godot --headless --export-release Web build/web/index.html
+          # Version executable resources so old browser/CDN caches cannot
+          # silently reuse the previous game package with a new HTML shell.
+          version="solo-camping-${GITHUB_SHA:0:12}"
+          godot --headless --export-release Web "build/web/$version.html"
+          mv "build/web/$version.html" build/web/index.html
           test -s build/web/index.html
-          test -s build/web/index.wasm
-          test -s build/web/index.pck
+          test -s "build/web/$version.wasm"
+          test -s "build/web/$version.pck"
+          test -s "build/web/$version.js"
+          grep -q "$version" build/web/index.html
+          printf '{"commit":"%s","executable":"%s"}\n' "$GITHUB_SHA" "$version" > build/web/version.json
       - uses: actions/upload-artifact@v4
         with:
           name: solo-camping-web
           path: build/web
       - uses: actions/upload-pages-artifact@v3
-        if: github.event_name == 'workflow_dispatch' && inputs.publish_pages
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish_pages))
         with:
           path: build/web
   publish:
-    if: github.event_name == 'workflow_dispatch' && inputs.publish_pages && github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish_pages))
     needs: build
     runs-on: ubuntu-latest
     permissions:
