@@ -1,5 +1,5 @@
 extends Control
-const Responsive = preload("res://scripts/campsite/responsive_layout.gd")
+const Responsive = preload("res://scripts/ui/responsive_layout.gd")
 const IMAGE = preload("res://assets/sprites/coffee/trunk.png")
 const PANEL := Rect2(104,22,432,270)
 const ZONES := {

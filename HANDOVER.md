@@ -43,32 +43,41 @@ collision requires re-running the map and gear tests.
 ## Architecture
 ```text
 scenes/campsite/first_campsite.tscn     # active scene
-scripts/campsite/
-  first_campsite.gd                    # scene orchestration, navigation, selection, animation timing
-  campsite_hud.gd                      # adaptive touch/desktop HUD, presentation only
-  action_context.gd                    # pure state-to-available-actions resolver
-  responsive_layout.gd                 # orientation, art mapping and shared UI style
-  drag_move.gd                         # floating joystick gesture state and direction
-  drag_indicator.gd                    # input-transparent joystick feedback
-  wood_system.gd                       # pure model: tier, piles, stump state, carry and processing
-  wood_art.gd                          # atlas draw helpers for log/stump/axe/carry
-  pine_lake_layout.gd                  # authored map and arrival/road/camp coordinates
-  terrain_art.gd                       # terrain atlas, edge mask, road and ground props
-  equipment_system.gd                  # single-location gear model: trunk/held/placed, table footprint
-  equipment_art.gd                     # SUV open/closed and gear atlas
-  camper_art.gd                        # character atlas, 8-direction idle/walk and seated pose
-  coffee_system.gd                     # freeform pour-over state
-  coffee_view.gd                       # coffee tabletop and pour gestures
-  grinder_view.gd                      # top-down grinder overlay and angular drag
-  grinder_art.gd                       # independent pale pixel sprites, tabletop and bean depletion
-  grinder_input.gd                     # pure knob hit test and angular motion
-  grinder_audio.gd                     # movement-driven Foley playback
-  pour_view.gd                         # dedicated top-down pour-over UI
-  pour_input.gd                        # pure bed hit target, angular motion and wetness
-  pour_art.gd                          # pale pixel dripper, kettle, visual wetness
-  pour_audio.gd                        # stream, drawdown and completion Foley
-  trunk_view.gd                        # SUV close-up and item hotspots
-  pixel_art.gd                         # pine/tent textures, fire/effects
+data/equipment/*.tres                  # gear names, footprints and atlas indices
+scripts/
+  campfire/campfire_audio.gd           # spatial crackle and distance fade
+  campfire/campfire_system.gd          # fuel, dousing, relighting and burnout
+  coffee/coffee_system.gd              # freeform pour-over state
+  coffee/coffee_view.gd                # coffee tabletop and pour gestures
+  coffee/grinder/grinder_art.gd        # independent pale pixel sprites, tabletop and bean depletion
+  coffee/grinder/grinder_audio.gd      # movement-driven Foley playback
+  coffee/grinder/grinder_input.gd      # pure knob hit test and angular motion
+  coffee/grinder/grinder_view.gd       # top-down grinder overlay and angular drag
+  coffee/pour/pour_art.gd              # pale pixel dripper, kettle, visual wetness
+  coffee/pour/pour_audio.gd            # stream, drawdown and completion Foley
+  coffee/pour/pour_input.gd            # pure bed hit target, angular motion and wetness
+  coffee/pour/pour_view.gd             # dedicated top-down pour-over UI
+  equipment/equipment_art.gd           # SUV open/closed and gear atlas
+  equipment/equipment_definition.gd    # shared gear resource schema
+  equipment/equipment_system.gd        # single-location gear model: trunk/held/placed, table footprint
+  equipment/placement_system.gd        # footprint validation and preview search
+  interaction/action_context.gd        # pure state-to-available-actions resolver
+  interaction/interaction_controller.gd# dispatch revalidated action IDs
+  player/camper_art.gd                 # character atlas, 8-direction idle/walk and seated pose
+  player/drag_indicator.gd             # input-transparent joystick feedback
+  player/drag_move.gd                  # floating joystick gesture state and direction
+  player/player_movement.gd            # carry speeds and grid neighbor selection
+  ui/campsite_hud.gd                   # adaptive touch/desktop HUD, presentation only
+  ui/responsive_layout.gd              # orientation, art mapping and shared UI style
+  ui/trunk_view.gd                     # SUV close-up and item hotspots
+  wood/wood_art.gd                     # atlas draw helpers for log/stump/axe/carry
+  wood/wood_system.gd                  # pure model: tier, piles, stump state, carry and processing
+  world/first_campsite.gd              # scene coordination, input, selection and timing
+  world/navigation.gd                  # Pine Lake grid, collision and approach paths
+  world/pine_lake_layout.gd            # authored map and arrival/road/camp coordinates
+  world/pixel_art.gd                   # pine/tent textures, fire/effects
+  world/terrain_art.gd                 # terrain atlas, edge mask, road and ground props
+  world/world_renderer.gd              # terrain, previews and depth-sorted objects
 assets/
   tiles/                               # terrain day/night atlases
   sprites/forest/, camping/, wood/, camper/, equipment/ # PNG sprites and atlases
@@ -145,7 +154,7 @@ godot --headless --script res://tests/action_context_test.gd
 godot --headless --script res://tests/context_scene_test.gd
 godot --headless --script res://tests/footprint_test.gd
 ```
-All 18 automated suites passed on Godot 4.8 for v0.01a; rerun before every release. Test coverage:
+All 18 automated suites passed on Godot 4.8 for v0.01b; rerun before every release. Test coverage:
 projection, movement, tent/fire placement, light toggle, reachability,
 chop, stump/nav update, duplicate prevention, carry/drop, split, fuel, and camper atlas
 dimensions/direction/frame selection, SUV/gear ownership and placement, and map/road/shore connectivity.
@@ -358,3 +367,18 @@ Pages must be enabled. Web build now publishes tested pushes to main automatical
   while seated with a cup. Scene validates an action again at dispatch time.
 - Camera zoom is uniform 2.7× portrait, 1× landscape. Real phone appearance,
   hand pose/readability, touch ergonomics and audio listening require manual QA.
+
+## Release 0.01b — Foundation cleanup
+- Keep the entry scene at `scenes/campsite/first_campsite.tscn`. Its script
+  is now `scripts/world/first_campsite.gd`. The scene owns input and timing.
+  Navigation owns map dictionaries and the AStar grid. Placement reads that
+  grid, gear and wood for both preview and final validation.
+- HUD and R/Q shortcuts use the same context resolver and scene recheck
+  before dispatch. Extend the resolver and controller together. Exercise
+  shortcuts in scene tests so selection and eligibility are covered.
+- Register gear resources in `equipment_system.gd` under CATALOG in trunk
+  order. Ground cells of 0 mean mounted, 1 means single tile and 2 means
+  a rotatable pair. Keep item-specific art and trunk hotspots in their views.
+  The catalog is shared. Session state belongs to the equipment instance.
+- Campfire ticking stays paused during overlays. Audio tracks distance
+  independently. Controls and asset paths are unchanged.

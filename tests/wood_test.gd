@@ -1,5 +1,6 @@
 extends SceneTree
-const Wood = preload("res://scripts/campsite/wood_system.gd")
+const Fire = preload("res://scripts/campfire/campfire_system.gd")
+const Wood = preload("res://scripts/wood/wood_system.gd")
 var errors: Array[String] = []
 
 func _initialize() -> void:
@@ -10,6 +11,15 @@ func check(ok: bool, why: String) -> void:
 		errors.append(why)
 
 func _run() -> void:
+	var flame := Fire.new()
+	check(not flame.toggle(), "Empty fire cannot ignite.")
+	flame.feed()
+	flame.tick(5.0)
+	check(flame.toggle() and not flame.tick(60.0) and flame.fuel == 25.0, "Dousing preserves fuel.")
+	check(flame.toggle() and flame.tick(25.0) and not flame.tick(1.0), "Burnout fires once.")
+	flame.feed()
+	flame.reset()
+	check(not flame.lit and flame.fuel == 0.0, "Packing clears fuel.")
 	# Pure state tests: count conservation, capacity, repeated actions.
 	var model = Wood.new()
 	var a := Vector2i(1,1)
@@ -34,7 +44,7 @@ func _run() -> void:
 	scene._select(scene.CAR_REAR)
 	for i in 100:
 		scene._process(0.2)
-	scene._interact()
+	scene._context_shortcut(0)
 	scene._take_gear("fire")
 	scene._select(scene.CAMPSITE)
 	for i in 100:
@@ -61,21 +71,21 @@ func _run() -> void:
 			if scene._in_reach(tree):
 				break
 		check(scene._in_reach(tree),"Path reaches tree.")
-		scene._interact()
+		scene._context_shortcut(0)
 		check(scene.chopping>0.0,"Chop begins.")
 		for i in 20:
 			scene._process(0.1)
 		check(not scene.trees.has(tree) and scene.wood.stumps.has(tree) and scene._walkable(tree),"Chop changes tree to passable stump.")
-		scene._interact()
+		scene._context_shortcut(0)
 		check(scene.wood.carried_count==1,"Pick up fallen log.")
 		var drop_at: Vector2i=scene.cell
 		scene._drop_wood()
 		check(scene.wood.has_wood(drop_at),"Drop large.")
-		scene._split_selected()
-		scene._split_selected()
-		scene._split_selected()
+		scene._context_shortcut(1)
+		scene._context_shortcut(1)
+		scene._context_shortcut(1)
 		check(scene.wood.pile_size(drop_at)==4,"Split tree to four small.")
-		scene._interact()
+		scene._context_shortcut(0)
 		check(scene.wood.carried_count==4,"Pick up all four small.")
 		scene._select(fire)
 		for i in 150:
@@ -84,7 +94,7 @@ func _run() -> void:
 				break
 		check(scene._in_reach(fire),"Path reaches fire after carrying wood.")
 		var before:float=scene.fire_fuel
-		scene._interact()
+		scene._context_shortcut(0)
 		check(scene.fire_fuel>before and scene.wood.carried_count==3,"Fuel transfers one small log to burn time.")
 		scene._process(scene.fire_fuel+0.1)
 		check(not scene.fire_lit and scene.fire_fuel==0.0,"Fire expires without game over.")

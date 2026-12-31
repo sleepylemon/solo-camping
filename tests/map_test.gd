@@ -1,6 +1,6 @@
 extends SceneTree
-const Layout = preload("res://scripts/campsite/pine_lake_layout.gd")
-const TerrainArt = preload("res://scripts/campsite/terrain_art.gd")
+const Layout = preload("res://scripts/world/pine_lake_layout.gd")
+const TerrainArt = preload("res://scripts/world/terrain_art.gd")
 var errors: Array[String] = []
 
 func _initialize() -> void:

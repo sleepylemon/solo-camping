@@ -1,8 +1,8 @@
 extends CanvasLayer
 ## UI-only. Scene provides callbacks and view state. Coordinates are logical pixels.
-const Responsive = preload("res://scripts/campsite/responsive_layout.gd")
-const Trunk = preload("res://scripts/campsite/trunk_view.gd")
-const DragIndicator = preload("res://scripts/campsite/drag_indicator.gd")
+const Responsive = preload("res://scripts/ui/responsive_layout.gd")
+const Trunk = preload("res://scripts/ui/trunk_view.gd")
+const DragIndicator = preload("res://scripts/player/drag_indicator.gd")
 var drag_indicator: Control
 var status: Label
 var inventory: Label

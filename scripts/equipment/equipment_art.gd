@@ -7,11 +7,11 @@ const TABLE_DAY = preload("res://assets/sprites/equipment/coffee_table_day.png")
 const TABLE_NIGHT = preload("res://assets/sprites/equipment/coffee_table_night.png")
 const COFFEE_BAG_DAY = preload("res://assets/sprites/equipment/coffee_bag_day.png")
 const COFFEE_BAG_NIGHT = preload("res://assets/sprites/equipment/coffee_bag_night.png")
-const CamperArt = preload("res://scripts/campsite/camper_art.gd")
+const CamperArt = preload("res://scripts/player/camper_art.gd")
 const TABLE_FRAME := Vector2(64,56)
 const TABLE_ANCHOR := Vector2(32,40)
 const BAG_FRAME := Vector2(14,14)
-const ITEMS := ["tent","fire","table","chair"]
+const Equipment = preload("res://scripts/equipment/equipment_system.gd")
 
 static func draw_suv(c: Node2D,p: Vector2,night: bool,opened: bool) -> void:
 	c.draw_texture_rect_region(SUV_NIGHT if night else SUV_DAY,Rect2(p-Vector2(48,45),Vector2(96,64)),Rect2(Vector2(96 if opened else 0,0),Vector2(96,64)))
@@ -23,7 +23,9 @@ static func draw_gear(c: Node2D,p: Vector2,item: String,night: bool,packed: bool
 	if item == "table" and not packed:
 		draw_table(c,p,false,night,false)
 		return
-	var index := ITEMS.find(item)
+	if not Equipment.CATALOG.has(item):
+		return
+	var index: int = Equipment.CATALOG[item].atlas_index
 	if index == -1:
 		return
 	if not packed and index >= 2:

@@ -1,5 +1,5 @@
 extends SceneTree
-const FireAudio = preload("res://scripts/campsite/campfire_audio.gd")
+const FireAudio = preload("res://scripts/campfire/campfire_audio.gd")
 var errors: Array[String] = []
 
 func _initialize() -> void:
@@ -35,7 +35,8 @@ func _run() -> void:
 	scene.queue_free()
 	wav = null
 	await process_frame
-	await create_timer(0.16).timeout
+	# Allow both stopped loop playbacks to drain on the headless audio thread.
+	await create_timer(0.4).timeout
 	for e in errors:
 		push_error(e)
 	print("Campfire audio test: ", "PASS" if errors.is_empty() else "FAIL")

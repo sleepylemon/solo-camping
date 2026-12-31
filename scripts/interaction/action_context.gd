@@ -1,8 +1,8 @@
 extends RefCounted
 ## Pure action eligibility rules. Scene supplies current state and rechecks
 ## these same IDs on dispatch. The HUD only renders eligible actions.
-const WoodSystem = preload("res://scripts/campsite/wood_system.gd")
-const PLACEABLE := ["tent","fire","table","chair"]
+const WoodSystem = preload("res://scripts/wood/wood_system.gd")
+const Equipment = preload("res://scripts/equipment/equipment_system.gd")
 const LABELS := {
 	"chop":"Chop","pick":"Pick up","split":"Split","drop":"Drop",
 	"trunk":"Open trunk","place":"Place","cancel":"Cancel","rotate":"Rotate",
@@ -27,9 +27,9 @@ static func resolve(s: Dictionary) -> Array[Dictionary]:
 
 	var placement: Variant = s.get("placement","")
 	var placing: bool = (placement is bool and placement) or (placement is String and not placement.is_empty())
-	var can_place := PLACEABLE.has(held) and wood_count == 0 and not cup
+	var can_place := Equipment.can_place(held) and wood_count == 0 and not cup
 	if placing and can_place:
-		if placement is String and placement == "table":
+		if placement is String and Equipment.can_rotate(placement):
 			_add(actions,"rotate")
 		_add(actions,"cancel")
 		return actions

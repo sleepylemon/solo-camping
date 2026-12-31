@@ -1,8 +1,8 @@
 extends Control
 ## UI: one tabletop, four direct hotspots. Model lives outside this view.
-const Responsive = preload("res://scripts/campsite/responsive_layout.gd")
-const GrinderView = preload("res://scripts/campsite/grinder_view.gd")
-const PourView = preload("res://scripts/campsite/pour_view.gd")
+const Responsive = preload("res://scripts/ui/responsive_layout.gd")
+const GrinderView = preload("res://scripts/coffee/grinder/grinder_view.gd")
+const PourView = preload("res://scripts/coffee/pour/pour_view.gd")
 var pour_view: Control
 var dripper_button: Button
 var grinder_view: Control

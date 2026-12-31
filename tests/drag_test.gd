@@ -1,5 +1,5 @@
 extends SceneTree
-const DragMove = preload("res://scripts/campsite/drag_move.gd")
+const DragMove = preload("res://scripts/player/drag_move.gd")
 var errors: Array[String] = []
 
 func _initialize() -> void:

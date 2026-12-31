@@ -1,6 +1,6 @@
 extends SceneTree
-const Responsive = preload("res://scripts/campsite/responsive_layout.gd")
-const Coffee = preload("res://scripts/campsite/coffee_system.gd")
+const Responsive = preload("res://scripts/ui/responsive_layout.gd")
+const Coffee = preload("res://scripts/coffee/coffee_system.gd")
 var errors: Array[String] = []
 
 func _initialize() -> void:
@@ -134,7 +134,7 @@ func _run() -> void:
 	s._select(s.CAR_REAR)
 	for i in 100:
 		s._process(0.15)
-	s._interact()
+	s._context_shortcut(0)
 	s._process(0.01)
 	var trunk: Control=s.hud.trunk_panel
 	check(trunk.visible,"Open portrait trunk.")

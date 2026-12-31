@@ -2,7 +2,7 @@
 
 A cozy, atmospheric isometric pixel-art game about spending quiet time in nature.
 
-**Current release: 0.01a** · [Changelog](CHANGELOG.md)
+**Current release: 0.01b** · [Changelog](CHANGELOG.md)
 
 ## Milestone 02 — A Day in the Woods
 
@@ -48,7 +48,7 @@ by device; real iOS/Android device verification remains recommended.
 The 30×30 map has a lakeshore on the left, spacious forest and a clearing
 for camping. A short dirt road enters at the upper-right and ends at the
 parked SUV. The camper starts next to the vehicle; walk to the lakeshore
-after unpacking. Layout data lives in `scripts/campsite/pine_lake_layout.gd`.
+after unpacking. Layout data lives in `scripts/world/pine_lake_layout.gd`.
 
 ### Arrive and set up camp
 
@@ -101,20 +101,9 @@ For architecture, decisions, test paths and next steps, start at [HANDOVER.md](H
 
 ```sh
 godot --headless --editor --import --quit
-godot --headless --script res://tests/smoke_test.gd
-godot --headless --script res://tests/wood_test.gd
-godot --headless --script res://tests/equipment_test.gd
-godot --headless --script res://tests/map_test.gd
-godot --headless --script res://tests/coffee_test.gd
-godot --headless --script res://tests/seating_test.gd
-godot --headless --script res://tests/responsive_test.gd
-godot --headless --script res://tests/drag_test.gd
-godot --headless --script res://tests/grinder_test.gd
-godot --headless --script res://tests/grinder_input_test.gd
-godot --headless --script res://tests/grinder_audio_test.gd
-godot --headless --script res://tests/pour_test.gd
-godot --headless --script res://tests/pour_input_test.gd
-godot --headless --script res://tests/pour_audio_test.gd
+for test in tests/*_test.gd; do
+  godot --headless --script "res://$test" || exit 1
+done
 ```
 
 ## Web export

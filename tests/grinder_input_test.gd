@@ -1,5 +1,5 @@
 extends SceneTree
-const Gesture = preload("res://scripts/campsite/grinder_input.gd")
+const Gesture = preload("res://scripts/coffee/grinder/grinder_input.gd")
 var errors: Array[String] = []
 
 func _initialize() -> void:

@@ -1,9 +1,9 @@
 extends Control
 ## Top-down pour-over. CoffeeSystem is the only authority for water/bloom/finish.
-const TableArt = preload("res://scripts/campsite/grinder_art.gd")
-const PourArt = preload("res://scripts/campsite/pour_art.gd")
-const PourInput = preload("res://scripts/campsite/pour_input.gd")
-const PourAudio = preload("res://scripts/campsite/pour_audio.gd")
+const TableArt = preload("res://scripts/coffee/grinder/grinder_art.gd")
+const PourArt = preload("res://scripts/coffee/pour/pour_art.gd")
+const PourInput = preload("res://scripts/coffee/pour/pour_input.gd")
+const PourAudio = preload("res://scripts/coffee/pour/pour_audio.gd")
 const INK := Color("#6e554b")
 const SAGE := Color("#91a18a")
 const CREAM := Color("#fff2dc")

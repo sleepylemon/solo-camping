@@ -1,6 +1,6 @@
 extends Control
 ## Input-transparent feedback, drawn beneath menus and HUD panels.
-const DragMove = preload("res://scripts/campsite/drag_move.gd")
+const DragMove = preload("res://scripts/player/drag_move.gd")
 var model: DragMove
 
 func _ready() -> void:

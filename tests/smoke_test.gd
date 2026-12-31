@@ -1,5 +1,5 @@
 extends SceneTree
-const CamperArt = preload("res://scripts/campsite/camper_art.gd")
+const CamperArt = preload("res://scripts/player/camper_art.gd")
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -11,7 +11,7 @@ func _walk(scene, at: Vector2i) -> void:
 
 func _take(scene,item: String) -> void:
 	_walk(scene,scene.CAR_REAR)
-	scene._interact()
+	scene._context_shortcut(0)
 	scene._take_gear(item)
 
 func _run() -> void:
@@ -55,7 +55,7 @@ func _run() -> void:
 	if scene.tent_cell != scene.NONE or not scene._walkable(tent):
 		errors.append("Tent packing failed.")
 	_walk(scene,scene.CAR_REAR)
-	scene._interact()
+	scene._context_shortcut(0)
 	scene._return_gear()
 	scene._take_gear("fire")
 	_walk(scene,scene.CAMPSITE)

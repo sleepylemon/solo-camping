@@ -1,5 +1,5 @@
 extends SceneTree
-const Gear = preload("res://scripts/campsite/equipment_system.gd")
+const Gear = preload("res://scripts/equipment/equipment_system.gd")
 var errors: Array[String] = []
 
 func _initialize() -> void:
@@ -17,6 +17,9 @@ func stand_at(s, at: Vector2i) -> void:
 
 func _run() -> void:
 	var gear = Gear.new()
+	check(gear.trunk == ["tent", "fire", "table", "chair", "coffee"], "Catalog preserves trunk contents and order.")
+	check(not Gear.can_place("coffee") and not Gear.can_place("unknown"), "Mounted and unknown items have no ground footprint.")
+	check(Gear.can_rotate("table") and not Gear.can_rotate("chair"), "Rotation follows the footprint.")
 	var a := Vector2i(7,8)
 	check(gear.take("table") and gear.place("table",a), "Default table placement succeeds.")
 	check(gear.position_of("table") == a and gear.occupied_cells("table") == [a,a+Vector2i(1,0)], "Default table footprint is +X anchored.")
@@ -60,7 +63,7 @@ func _run() -> void:
 	check(scene._in_reach(table) and scene._in_reach(x_tile), "Either table tile is in reach from extension side.")
 	scene._select(x_tile)
 	check(scene.selected == table and scene.steps.is_empty(), "Tapping extension canonicalizes selection; no unnecessary walk.")
-	scene._interact()
+	scene._context_shortcut(0)
 	check(scene.gear.held == "table" and scene._walkable(table) and scene._walkable(x_tile), "Pack from extension side frees both cells.")
 
 	stand_at(scene,player)
@@ -74,14 +77,14 @@ func _run() -> void:
 	check(scene._in_reach(table), "Rotated extension side reaches anchor alias.")
 	scene.gear.take("coffee")
 	scene._select(y_tile)
-	scene._interact()
+	scene._context_shortcut(0)
 	check(scene.gear.coffee_on_table, "Mount coffee while standing at extension side.")
 	scene._select(y_tile)
 	check(scene.selected == table and not scene.coffee_view.visible, "Selecting mounted table permits contextual choices rather than auto-opening.")
-	scene._interact()
+	scene._context_shortcut(0)
 	check(scene.coffee_view.visible, "Brew opens from extension side.")
 	scene._close_coffee()
-	scene._split_selected()
+	scene._context_shortcut(1)
 	check(scene.gear.held == "coffee" and not scene.gear.coffee_on_table, "Coffee packs at either side.")
 	scene.gear.return_held()
 	# Select from farther away: path should end adjacent to either occupied cell.
@@ -92,7 +95,7 @@ func _run() -> void:
 		if scene.steps.is_empty() and scene._settled():
 			break
 	check(scene._in_reach(table), "Auto-walk reaches the union of both table cells.")
-	scene._interact()
+	scene._context_shortcut(0)
 	check(scene.gear.held == "table" and scene._walkable(table) and scene._walkable(y_tile), "Rotated footprint fully released by packing.")
 
 	scene.queue_free()

@@ -1,6 +1,6 @@
 extends SceneTree
-const Context = preload("res://scripts/campsite/action_context.gd")
-const WoodSystem = preload("res://scripts/campsite/wood_system.gd")
+const Context = preload("res://scripts/interaction/action_context.gd")
+const WoodSystem = preload("res://scripts/wood/wood_system.gd")
 var errors: Array[String] = []
 
 func _initialize() -> void:

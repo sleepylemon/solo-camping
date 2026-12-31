@@ -1,5 +1,5 @@
 extends SceneTree
-const GrinderArt = preload("res://scripts/campsite/grinder_art.gd")
+const GrinderArt = preload("res://scripts/coffee/grinder/grinder_art.gd")
 var errors: Array[String] = []
 
 func _initialize() -> void:

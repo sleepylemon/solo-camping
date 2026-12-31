@@ -1,8 +1,8 @@
 extends Control
 ## Top-down grinder UI. CoffeeSystem owns progress; input and audio are separate.
-const GrinderArt = preload("res://scripts/campsite/grinder_art.gd")
-const GrinderInput = preload("res://scripts/campsite/grinder_input.gd")
-const GrinderAudio = preload("res://scripts/campsite/grinder_audio.gd")
+const GrinderArt = preload("res://scripts/coffee/grinder/grinder_art.gd")
+const GrinderInput = preload("res://scripts/coffee/grinder/grinder_input.gd")
+const GrinderAudio = preload("res://scripts/coffee/grinder/grinder_audio.gd")
 const INK := Color("#6e554b")
 const SAGE := Color("#91a18a")
 const CREAM := Color("#fff2dc")

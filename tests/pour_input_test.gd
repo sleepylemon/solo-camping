@@ -1,5 +1,5 @@
 extends SceneTree
-const PourInput = preload("res://scripts/campsite/pour_input.gd")
+const PourInput = preload("res://scripts/coffee/pour/pour_input.gd")
 var errors: Array[String] = []
 
 func _initialize() -> void:

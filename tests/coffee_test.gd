@@ -1,5 +1,5 @@
 extends SceneTree
-const Coffee = preload("res://scripts/campsite/coffee_system.gd")
+const Coffee = preload("res://scripts/coffee/coffee_system.gd")
 var errors: Array[String] = []
 func _initialize() -> void:
 	call_deferred("_run")
@@ -34,32 +34,32 @@ func _run() -> void:
 	root.add_child(s)
 	await process_frame
 	go(s,s.CAR_REAR)
-	s._interact()
+	s._context_shortcut(0)
 	s._process(0.01)
 	check(s.trunk_open and s.hud.trunk_panel.visible,"Trunk view opens.")
 	s._take_gear("table")
 	go(s,s.CAMPSITE)
-	s._interact()
+	s._context_shortcut(0)
 	var at: Vector2i=s.CAMPSITE+Vector2i(1,0)
 	s._place(at)
 	go(s,s.CAR_REAR)
-	s._interact()
+	s._context_shortcut(0)
 	s._take_gear("coffee")
 	check(s.gear.held=="coffee" and not s.gear.trunk.has("coffee"),"Box carried.")
 	go(s,at)
-	s._interact()
+	s._context_shortcut(0)
 	check(s.gear.coffee_on_table and s.gear.held=="","Box mounts on table.")
-	s._interact()
+	s._context_shortcut(0)
 	check(s.coffee_view.visible,"Coffee view opens.")
 	s.coffee=m
 	s.coffee_view.model=m
 	s._take_cup()
 	check(s.cup_held and not s.coffee_view.visible,"Cup returns to world.")
-	s._interact()
+	s._context_shortcut(0)
 	check(not s.cup_held,"Sip.")
 	go(s,at)
 	s._close_coffee()
-	s._split_selected()
+	s._context_shortcut(1)
 	check(s.gear.held=="coffee" and not s.gear.coffee_on_table,"Pack box.")
 	for e in errors:
 		push_error(e)
